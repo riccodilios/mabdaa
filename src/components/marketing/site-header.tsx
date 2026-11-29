@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { SignedIn, SignedOut, UserButton } from "@clerk/nextjs";
+import { Show, UserButton } from "@clerk/nextjs";
 import { brand } from "@/lib/brand";
 import { Button } from "@/components/ui/button";
 
@@ -49,22 +49,24 @@ export function SiteHeader() {
         </nav>
         <div className="flex items-center gap-2">
           {clerkOk ? (
-            <>
-              <SignedOut>
-                <Button variant="ghost" size="sm" asChild>
-                  <Link href="/sign-in">Sign in</Link>
-                </Button>
-                <Button size="sm" asChild>
-                  <Link href="/sign-up">Start exploring</Link>
-                </Button>
-              </SignedOut>
-              <SignedIn>
-                <Button variant="ghost" size="sm" asChild>
-                  <Link href="/app">Open workspace</Link>
-                </Button>
-                <UserButton />
-              </SignedIn>
-            </>
+            <Show
+              when="signed-out"
+              fallback={
+                <>
+                  <Button variant="ghost" size="sm" asChild>
+                    <Link href="/app">Open workspace</Link>
+                  </Button>
+                  <UserButton />
+                </>
+              }
+            >
+              <Button variant="ghost" size="sm" asChild>
+                <Link href="/sign-in">Sign in</Link>
+              </Button>
+              <Button size="sm" asChild>
+                <Link href="/sign-up">Start exploring</Link>
+              </Button>
+            </Show>
           ) : (
             <>
               <Button variant="ghost" size="sm" asChild>
