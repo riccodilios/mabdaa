@@ -42,7 +42,17 @@ export const metadata: Metadata = {
 
 function Providers({ children }: { children: React.ReactNode }) {
   if (isClerkConfigured()) {
-    return <ClerkProvider>{children}</ClerkProvider>;
+    return (
+      <ClerkProvider
+        signInUrl="/sign-in"
+        signUpUrl="/sign-up"
+        signInFallbackRedirectUrl="/app"
+        signUpFallbackRedirectUrl="/app"
+        afterSignOutUrl="/"
+      >
+        {children}
+      </ClerkProvider>
+    );
   }
   return <>{children}</>;
 }

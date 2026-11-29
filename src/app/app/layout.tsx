@@ -4,7 +4,8 @@ import { tryGetDb } from "@/lib/db";
 import { conversations } from "@/lib/db/schema";
 import { and, desc, eq } from "drizzle-orm";
 import { isClerkConfigured } from "@/lib/env";
-import Link from "next/link";
+import { auth } from "@clerk/nextjs/server";
+import { redirect } from "next/navigation";
 
 export default async function AppLayout({
   children,
@@ -12,6 +13,12 @@ export default async function AppLayout({
   children: React.ReactNode;
 }) {
   const clerkOk = isClerkConfigured();
+
+  if (clerkOk) {
+    const { userId } = await auth();
+    if (!userId) redirect("/sign-in");
+  }
+
   const session = clerkOk ? await requireSession() : null;
 
   let recent: Array<{ id: string; title: string }> = [];
@@ -32,20 +39,16 @@ export default async function AppLayout({
     }
   }
 
+  // Signed in at Clerk but blocked locally (suspended/deleted)
   if (clerkOk && !session) {
     return (
       <div className="flex min-h-screen items-center justify-center p-6">
         <div className="max-w-md text-center">
-          <h1 className="text-xl font-semibold">Sign in required</h1>
+          <h1 className="text-xl font-semibold">Account unavailable</h1>
           <p className="mt-2 text-sm text-[var(--mabdaa-text-muted)]">
-            Access the Mabdaa workspace with your account.
+            Your Mabdaa account is suspended or unavailable. Sign out and
+            contact support if this looks wrong.
           </p>
-          <Link
-            href="/sign-in"
-            className="mt-4 inline-block text-[var(--mabdaa-accent)]"
-          >
-            Sign in
-          </Link>
         </div>
       </div>
     );

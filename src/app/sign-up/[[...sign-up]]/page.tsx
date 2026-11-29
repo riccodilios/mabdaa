@@ -1,9 +1,11 @@
 import { SignUp } from "@clerk/nextjs";
+import { auth } from "@clerk/nextjs/server";
 import { isClerkConfigured } from "@/lib/env";
 import Link from "next/link";
 import { brand } from "@/lib/brand";
+import { redirect } from "next/navigation";
 
-export default function SignUpPage() {
+export default async function SignUpPage() {
   if (!isClerkConfigured()) {
     return (
       <div className="flex min-h-screen flex-col items-center justify-center gap-4 p-6">
@@ -23,9 +25,16 @@ export default function SignUpPage() {
     );
   }
 
+  const { userId } = await auth();
+  if (userId) redirect("/app");
+
   return (
     <div className="flex min-h-screen items-center justify-center p-6">
-      <SignUp />
+      <SignUp
+        fallbackRedirectUrl="/app"
+        forceRedirectUrl="/app"
+        signInUrl="/sign-in"
+      />
     </div>
   );
 }

@@ -1,4 +1,7 @@
+"use client";
+
 import Link from "next/link";
+import { SignedIn, SignedOut, UserButton } from "@clerk/nextjs";
 import { brand } from "@/lib/brand";
 import { Button } from "@/components/ui/button";
 
@@ -11,6 +14,9 @@ const links = [
 ];
 
 export function SiteHeader() {
+  // Client-safe: secret key is not available in the browser
+  const clerkOk = Boolean(process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY);
+
   return (
     <header className="sticky top-0 z-40 border-b border-[var(--mabdaa-border-subtle)] bg-[color-mix(in_oklab,var(--mabdaa-bg)_85%,transparent)] backdrop-blur-md">
       <div className="mx-auto flex h-16 max-w-6xl items-center justify-between px-4 sm:px-6">
@@ -42,12 +48,33 @@ export function SiteHeader() {
           ))}
         </nav>
         <div className="flex items-center gap-2">
-          <Button variant="ghost" size="sm" asChild>
-            <Link href="/sign-in">Sign in</Link>
-          </Button>
-          <Button size="sm" asChild>
-            <Link href="/sign-up">Start exploring</Link>
-          </Button>
+          {clerkOk ? (
+            <>
+              <SignedOut>
+                <Button variant="ghost" size="sm" asChild>
+                  <Link href="/sign-in">Sign in</Link>
+                </Button>
+                <Button size="sm" asChild>
+                  <Link href="/sign-up">Start exploring</Link>
+                </Button>
+              </SignedOut>
+              <SignedIn>
+                <Button variant="ghost" size="sm" asChild>
+                  <Link href="/app">Open workspace</Link>
+                </Button>
+                <UserButton afterSignOutUrl="/" />
+              </SignedIn>
+            </>
+          ) : (
+            <>
+              <Button variant="ghost" size="sm" asChild>
+                <Link href="/sign-in">Sign in</Link>
+              </Button>
+              <Button size="sm" asChild>
+                <Link href="/sign-up">Start exploring</Link>
+              </Button>
+            </>
+          )}
         </div>
       </div>
     </header>
