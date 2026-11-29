@@ -98,6 +98,7 @@ const lines = [
   "# Mabdaa — Netlify production env (Site settings → Environment variables → Import)",
   "# Site URL: https://madbaa.netlify.app",
   "# OMNIROUTE_BASE_URL / FREELLMAPI_BASE_URL must be publicly reachable from Netlify (not localhost).",
+  "# Do NOT set NODE_ENV. Do NOT mark BASE_URL / NEXT_PUBLIC_* / limits as secrets (scanner false positives).",
   "",
 ];
 

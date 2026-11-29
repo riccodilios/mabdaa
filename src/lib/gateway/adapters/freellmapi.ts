@@ -6,7 +6,7 @@ import type { InferenceAdapter } from "../types";
  * FreeLLMAPI adapter.
  *
  * Contract (from FreeLLMAPI docs/en/api/01-rest-api.md):
- * - Base: `{FREELLMAPI_BASE_URL}` typically `http://localhost:3001/v1`
+ * - Base: `{FREELLMAPI_BASE_URL}` (local FreeLLMAPI `/v1` endpoint)
  * - Auth: `Authorization: Bearer {FREELLMAPI_API_KEY}` (unified key from dashboard)
  * - `POST /chat/completions`, `GET /models` (supports `?available=true`, `?execution_status=ready`)
  * - Routing strategies: `auto`, `auto:fast`, `auto:smart`, etc.

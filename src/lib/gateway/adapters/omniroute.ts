@@ -6,7 +6,7 @@ import type { InferenceAdapter } from "../types";
  * OmniRoute adapter.
  *
  * Contract (from OmniRoute docs / OpenAPI):
- * - Base: `{OMNIROUTE_BASE_URL}` typically `http://localhost:20128/v1`
+ * - Base: `{OMNIROUTE_BASE_URL}` (local OmniRoute `/v1` endpoint)
  * - Auth: `Authorization: Bearer {OMNIROUTE_API_KEY}`
  * - `POST /chat/completions`, `GET /models`
  * - Response headers include `X-OmniRoute-Model`, `X-OmniRoute-Provider`,
