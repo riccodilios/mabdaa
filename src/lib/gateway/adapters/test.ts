@@ -23,9 +23,9 @@ export class TestAdapter implements InferenceAdapter {
   async listModels(): Promise<DiscoveredModel[]> {
     return [
       {
-        upstreamId: "afaq-test/echo",
-        displayName: "AFAQ Test Echo",
-        provider: "afaq-test",
+        upstreamId: "mabdaa-test/echo",
+        displayName: "Mabdaa Test Echo",
+        provider: "mabdaa-test",
         capabilities: {
           text: true,
           streaming: true,
@@ -50,7 +50,7 @@ export class TestAdapter implements InferenceAdapter {
         ? lastUser.content
         : JSON.stringify(lastUser?.content ?? "");
 
-    const content = `[AFAQ Test Adapter] Echo: ${text.slice(0, 2000)}`;
+    const content = `[Mabdaa Test Adapter] Echo: ${text.slice(0, 2000)}`;
     const promptTokens = Math.ceil(text.length / 4);
     const completionTokens = Math.ceil(content.length / 4);
 
@@ -58,7 +58,7 @@ export class TestAdapter implements InferenceAdapter {
       id: `test-${Date.now()}`,
       object: "chat.completion",
       created: Math.floor(Date.now() / 1000),
-      model: "afaq-test/echo",
+      model: "mabdaa-test/echo",
       choices: [
         {
           index: 0,
@@ -72,11 +72,11 @@ export class TestAdapter implements InferenceAdapter {
         total_tokens: promptTokens + completionTokens,
         estimated: true,
       },
-      afaq: {
+      mabdaa: {
         request_id: `test-${Date.now()}`,
         backend: "test",
-        provider: "afaq-test",
-        actual_model: "afaq-test/echo",
+        provider: "mabdaa-test",
+        actual_model: "mabdaa-test/echo",
         requested_model: request.model,
       },
     };

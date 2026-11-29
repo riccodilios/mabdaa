@@ -18,22 +18,22 @@ export default async function AdminKeysPage() {
       <h1 className="text-2xl font-semibold" style={{ fontFamily: "var(--font-display)" }}>
         API keys
       </h1>
-      <p className="mt-2 text-sm text-[var(--afaq-text-muted)]">
+      <p className="mt-2 text-sm text-[var(--mabdaa-text-muted)]">
         Prefixes only — hashes and secrets are never shown.
       </p>
       <ul className="mt-6 space-y-2 text-sm">
         {rows.map((k) => (
-          <li key={k.id} className="flex justify-between border-b border-[var(--afaq-border-subtle)] py-2">
+          <li key={k.id} className="flex justify-between border-b border-[var(--mabdaa-border-subtle)] py-2">
             <span>
               {k.name} · {maskKey(k.keyPrefix)}
             </span>
-            <span className="text-[var(--afaq-text-muted)]">
+            <span className="text-[var(--mabdaa-text-muted)]">
               {k.revokedAt ? "revoked" : "active"}
             </span>
           </li>
         ))}
         {rows.length === 0 ? (
-          <li className="text-[var(--afaq-text-muted)]">No keys.</li>
+          <li className="text-[var(--mabdaa-text-muted)]">No keys.</li>
         ) : null}
       </ul>
     </div>

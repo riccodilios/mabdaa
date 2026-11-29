@@ -175,7 +175,7 @@ export class OpenAICompatibleAdapter implements InferenceAdapter {
       return {
         ...(body as unknown as ChatCompletionResponse),
         model: actualModel,
-        afaq: {
+        mabdaa: {
           request_id: String(body.id ?? ""),
           backend: this.type,
           provider,

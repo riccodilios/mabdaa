@@ -15,19 +15,19 @@ export default async function ModelsPage() {
   return (
     <MarketingShell
       title="Models"
-      description="Live catalogue from configured AFAQ routing backends. Models appear here only when a backend reports them as available."
+      description="Live catalogue from configured Mabdaa routing backends. Models appear here only when a backend reports them as available."
     >
       {error ? (
-        <p className="text-sm text-[var(--afaq-danger)]">{error}</p>
+        <p className="text-sm text-[var(--mabdaa-danger)]">{error}</p>
       ) : null}
       {models.length === 0 ? (
-        <div className="rounded-[12px] border border-dashed border-[var(--afaq-border)] p-8 text-sm text-[var(--afaq-text-muted)]">
+        <div className="rounded-[12px] border border-dashed border-[var(--mabdaa-border)] p-8 text-sm text-[var(--mabdaa-text-muted)]">
           No models available yet. Configure OmniRoute and/or FreeLLMAPI in
           environment variables, or enable the test adapter for local
           development. See docs/ENVIRONMENT.md.
         </div>
       ) : (
-        <ul className="divide-y divide-[var(--afaq-border-subtle)] border border-[var(--afaq-border)] rounded-[12px]">
+        <ul className="divide-y divide-[var(--mabdaa-border-subtle)] border border-[var(--mabdaa-border)] rounded-[12px]">
           {models.map((m) => (
             <li
               key={m.canonicalId}
@@ -35,11 +35,11 @@ export default async function ModelsPage() {
             >
               <div>
                 <p className="font-medium">{m.displayName}</p>
-                <p className="font-mono text-xs text-[var(--afaq-text-muted)]">
+                <p className="font-mono text-xs text-[var(--mabdaa-text-muted)]">
                   {m.canonicalId}
                 </p>
               </div>
-              <div className="flex flex-wrap gap-2 text-xs text-[var(--afaq-text-muted)]">
+              <div className="flex flex-wrap gap-2 text-xs text-[var(--mabdaa-text-muted)]">
                 <span>{m.provider}</span>
                 <span>·</span>
                 <span>{m.routingBackend}</span>
@@ -49,7 +49,7 @@ export default async function ModelsPage() {
                     <span>{m.contextLimit.toLocaleString()} ctx</span>
                   </>
                 ) : null}
-                <span className="rounded bg-[var(--afaq-bg-muted)] px-2 py-0.5">
+                <span className="rounded bg-[var(--mabdaa-bg-muted)] px-2 py-0.5">
                   {m.tier}
                 </span>
               </div>

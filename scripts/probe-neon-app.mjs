@@ -13,7 +13,7 @@ const base = (process.env.NEXT_PUBLIC_APP_URL || "http://localhost:3000").replac
   /\/$/,
   "",
 );
-const key = process.env.AFAQ_DEV_API_KEY;
+const key = process.env.MABDAA_DEV_API_KEY;
 const sql = neon(process.env.DATABASE_URL);
 
 const health = await fetch(`${base}/api/health`).then((r) => r.json());
@@ -54,7 +54,7 @@ if (key) {
     method: "POST",
     headers,
     body: JSON.stringify({
-      model: "afaq/freellmapi/auto",
+      model: "mabdaa/freellmapi/auto",
       messages: [{ role: "user", content: "Reply with OK" }],
       max_tokens: 8,
       stream: false,
@@ -64,13 +64,13 @@ if (key) {
   console.log(
     JSON.stringify({
       chat_http: chatRes.status,
-      backend: chatBody?.afaq?.backend ?? null,
+      backend: chatBody?.mabdaa?.backend ?? null,
       tokens: chatBody?.usage?.total_tokens ?? null,
       has_content: Boolean(chatBody?.choices?.[0]?.message?.content),
     }),
   );
 } else {
-  console.log(JSON.stringify({ api_tests: "skipped_no_AFAQ_DEV_API_KEY" }));
+  console.log(JSON.stringify({ api_tests: "skipped_no_MABDAA_DEV_API_KEY" }));
 }
 
 const afterModels = await sql`select count(*)::int as n from models`;

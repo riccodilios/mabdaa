@@ -32,8 +32,8 @@ export function AppSidebar({
   const pathname = usePathname();
 
   return (
-    <aside className="flex h-full w-[260px] shrink-0 flex-col border-r border-[var(--afaq-border-subtle)] bg-[var(--afaq-bg-elevated)]">
-      <div className="flex h-14 items-center gap-2 border-b border-[var(--afaq-border-subtle)] px-4">
+    <aside className="flex h-full w-[260px] shrink-0 flex-col border-r border-[var(--mabdaa-border-subtle)] bg-[var(--mabdaa-bg-elevated)]">
+      <div className="flex h-14 items-center gap-2 border-b border-[var(--mabdaa-border-subtle)] px-4">
         <Link href="/app" className="flex items-baseline gap-2">
           <span
             className="text-lg font-semibold"
@@ -42,7 +42,7 @@ export function AppSidebar({
             {brand.name}
           </span>
           <span
-            className="text-sm text-[var(--afaq-text-muted)]"
+            className="text-sm text-[var(--mabdaa-text-muted)]"
             lang="ar"
             dir="rtl"
             style={{ fontFamily: "var(--font-arabic)" }}
@@ -64,8 +64,8 @@ export function AppSidebar({
               className={cn(
                 "flex items-center gap-2 rounded-lg px-3 py-2 text-sm transition-colors",
                 active
-                  ? "bg-[var(--afaq-bg-muted)] text-[var(--afaq-text)]"
-                  : "text-[var(--afaq-text-muted)] hover:bg-[var(--afaq-bg-muted)] hover:text-[var(--afaq-text)]",
+                  ? "bg-[var(--mabdaa-bg-muted)] text-[var(--mabdaa-text)]"
+                  : "text-[var(--mabdaa-text-muted)] hover:bg-[var(--mabdaa-bg-muted)] hover:text-[var(--mabdaa-text)]",
               )}
             >
               <Icon className="h-4 w-4" />
@@ -75,12 +75,12 @@ export function AppSidebar({
         })}
       </nav>
 
-      <div className="mt-2 flex-1 overflow-y-auto border-t border-[var(--afaq-border-subtle)] p-2">
-        <p className="px-2 py-1 text-xs font-medium uppercase tracking-wide text-[var(--afaq-text-muted)]">
+      <div className="mt-2 flex-1 overflow-y-auto border-t border-[var(--mabdaa-border-subtle)] p-2">
+        <p className="px-2 py-1 text-xs font-medium uppercase tracking-wide text-[var(--mabdaa-text-muted)]">
           Recent
         </p>
         {conversations.length === 0 ? (
-          <p className="px-2 py-2 text-xs text-[var(--afaq-text-muted)]">
+          <p className="px-2 py-2 text-xs text-[var(--mabdaa-text-muted)]">
             No conversations yet
           </p>
         ) : (
@@ -90,9 +90,9 @@ export function AppSidebar({
                 <Link
                   href={`/app/chat/${c.id}`}
                   className={cn(
-                    "block truncate rounded-lg px-3 py-2 text-sm text-[var(--afaq-text-muted)] hover:bg-[var(--afaq-bg-muted)] hover:text-[var(--afaq-text)]",
+                    "block truncate rounded-lg px-3 py-2 text-sm text-[var(--mabdaa-text-muted)] hover:bg-[var(--mabdaa-bg-muted)] hover:text-[var(--mabdaa-text)]",
                     pathname === `/app/chat/${c.id}` &&
-                      "bg-[var(--afaq-bg-muted)] text-[var(--afaq-text)]",
+                      "bg-[var(--mabdaa-bg-muted)] text-[var(--mabdaa-text)]",
                   )}
                 >
                   {c.title}

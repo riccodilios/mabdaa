@@ -38,7 +38,7 @@ export default async function AdminUsagePage() {
         <span>Errors: {agg[0]?.errors ?? 0}</span>
       </div>
       <table className="mt-6 w-full text-left text-xs">
-        <thead className="text-[var(--afaq-text-muted)]">
+        <thead className="text-[var(--mabdaa-text-muted)]">
           <tr>
             <th className="py-2">Time</th>
             <th>User</th>
@@ -50,7 +50,7 @@ export default async function AdminUsagePage() {
         </thead>
         <tbody>
           {recent.map((r) => (
-            <tr key={r.id} className="border-t border-[var(--afaq-border-subtle)]">
+            <tr key={r.id} className="border-t border-[var(--mabdaa-border-subtle)]">
               <td className="py-2 whitespace-nowrap">
                 {r.createdAt.toISOString()}
               </td>

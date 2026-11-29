@@ -4,9 +4,9 @@ export default function PrivacyPage() {
   return (
     <MarketingShell
       title="Privacy"
-      description="How AFAQ handles account and usage data."
+      description="How Mabdaa handles account and usage data."
     >
-      <div className="max-w-2xl space-y-4 text-sm text-[var(--afaq-text-muted)]">
+      <div className="max-w-2xl space-y-4 text-sm text-[var(--mabdaa-text-muted)]">
         <p>
           Account identity is managed via Clerk. Conversation content, usage
           records, and API key metadata are stored in your configured PostgreSQL

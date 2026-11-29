@@ -12,7 +12,7 @@ async function resolveAuth(req: Request) {
   const dev = await tryAuthenticateDevToken(authHeader);
   if (dev) return dev;
 
-  if (authHeader?.startsWith("Bearer afaq_")) {
+  if (authHeader?.startsWith("Bearer mabdaa_")) {
     return authenticateApiKey(authHeader);
   }
   const session = await requireSession();

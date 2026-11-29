@@ -17,13 +17,13 @@ export default async function DevLogsPage() {
       >
         Request logs
       </h1>
-      <p className="mt-2 text-sm text-[var(--afaq-text-muted)]">
+      <p className="mt-2 text-sm text-[var(--mabdaa-text-muted)]">
         Recent inference requests (chat + API). Prompt content is not stored
         here.
       </p>
       <div className="mt-6 overflow-x-auto">
         <table className="w-full text-left text-sm">
-          <thead className="text-xs text-[var(--afaq-text-muted)]">
+          <thead className="text-xs text-[var(--mabdaa-text-muted)]">
             <tr>
               <th className="py-2 pr-4">Time</th>
               <th className="py-2 pr-4">Source</th>
@@ -35,7 +35,7 @@ export default async function DevLogsPage() {
           </thead>
           <tbody>
             {rows.map((r) => (
-              <tr key={r.id} className="border-t border-[var(--afaq-border-subtle)]">
+              <tr key={r.id} className="border-t border-[var(--mabdaa-border-subtle)]">
                 <td className="py-2 pr-4 whitespace-nowrap">
                   {r.createdAt.toISOString()}
                 </td>
@@ -52,7 +52,7 @@ export default async function DevLogsPage() {
               <tr>
                 <td
                   colSpan={6}
-                  className="py-6 text-[var(--afaq-text-muted)]"
+                  className="py-6 text-[var(--mabdaa-text-muted)]"
                 >
                   No requests recorded yet.
                 </td>

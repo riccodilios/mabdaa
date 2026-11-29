@@ -1,4 +1,4 @@
-# AFAQ Implementation Checklist
+# Mabdaa Implementation Checklist
 
 Last updated: 2026-11-29
 
@@ -7,7 +7,7 @@ Last updated: 2026-11-29
 - Repository was empty (greenfield). Scaffolded Next.js 16 + TypeScript + Tailwind.
 - OmniRoute: MIT, OpenAI-compatible `/v1` (typical `http://localhost:20128/v1`).
 - FreeLLMAPI: MIT code; README disclaimer — personal experimentation / learning, not production redistribution. Documented in `docs/ROUTING.md`.
-- AFAQ sits in front of these routers; customers never see upstream credentials.
+- Mabdaa sits in front of these routers; customers never see upstream credentials.
 - Inference is free-provider oriented via OmniRoute / FreeLLMAPI — not paid ChatGPT/OpenRouter/Claude commercial APIs as primary paths.
 
 ## Phase 1 — Foundation
@@ -19,7 +19,7 @@ Last updated: 2026-11-29
 - [x] User sync + RBAC (user / admin / super_admin)
 - [x] `.env.example` + env validation
 
-## Phase 2 — AFAQ Chat
+## Phase 2 — Mabdaa Chat
 
 - [x] App shell + sidebar
 - [x] Conversations CRUD + persistence (when DB configured)
@@ -36,7 +36,7 @@ Last updated: 2026-11-29
 - [x] Canonical model registry + sync
 - [x] Controlled test adapter (no fake production inference)
 
-## Phase 4 — AFAQ API
+## Phase 4 — Mabdaa API
 
 - [x] `POST /v1/chat/completions` (rewrite → `/api/v1/...`)
 - [x] `GET /v1/models`

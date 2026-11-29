@@ -1,7 +1,7 @@
 import { defineConfig } from "@neon/config/v1";
 
 /**
- * AFAQ Neon policy — Postgres for Drizzle persistence
+ * Mabdaa Neon policy — Postgres for Drizzle persistence
  * (users, conversations, models, usage, API keys, quotas).
  *
  * Apply with: neon deploy

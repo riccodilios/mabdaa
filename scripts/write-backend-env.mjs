@@ -45,8 +45,8 @@ if (omniKey) content = upsert(content, "OMNIROUTE_API_KEY", omniKey);
 content = upsert(content, "FREELLMAPI_BASE_URL", "http://localhost:3001/v1");
 if (freeKey) content = upsert(content, "FREELLMAPI_API_KEY", freeKey);
 content = upsert(content, "GATEWAY_ENABLE_TEST_ADAPTER", "true");
-if (!/^AFAQ_DEV_API_KEY=/m.test(content) && process.env.AFAQ_DEV_API_KEY) {
-  content = upsert(content, "AFAQ_DEV_API_KEY", process.env.AFAQ_DEV_API_KEY);
+if (!/^MABDAA_DEV_API_KEY=/m.test(content) && process.env.MABDAA_DEV_API_KEY) {
+  content = upsert(content, "MABDAA_DEV_API_KEY", process.env.MABDAA_DEV_API_KEY);
 }
 fs.writeFileSync(envPath, content);
 
@@ -56,7 +56,7 @@ for (const name of [
   "FREELLMAPI_BASE_URL",
   "FREELLMAPI_API_KEY",
   "GATEWAY_ENABLE_TEST_ADAPTER",
-  "AFAQ_DEV_API_KEY",
+  "MABDAA_DEV_API_KEY",
 ]) {
   const m = content.match(new RegExp(`^${name}=(.*)$`, "m"));
   if (!m) console.log(`${name}=MISSING`);

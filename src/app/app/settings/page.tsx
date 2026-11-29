@@ -28,8 +28,8 @@ export default async function SettingsPage() {
 
 function Row({ label, value }: { label: string; value: string }) {
   return (
-    <div className="flex items-center justify-between border-b border-[var(--afaq-border-subtle)] py-3">
-      <span className="text-[var(--afaq-text-muted)]">{label}</span>
+    <div className="flex items-center justify-between border-b border-[var(--mabdaa-border-subtle)] py-3">
+      <span className="text-[var(--mabdaa-text-muted)]">{label}</span>
       <span className="font-medium">{value}</span>
     </div>
   );

@@ -151,12 +151,12 @@ export async function gatewayChatCompletion(params: {
 
       recordSuccess(adapter.type);
       const actualModel =
-        response.afaq?.actual_model ?? response.model ?? routeModel.canonicalId;
+        response.mabdaa?.actual_model ?? response.model ?? routeModel.canonicalId;
 
       const meta: GatewayResultMeta = {
         requestId,
         backend: adapter.type,
-        provider: response.afaq?.provider,
+        provider: response.mabdaa?.provider,
         requestedModel: model.canonicalId,
         actualModel,
         durationMs: Date.now() - started,
@@ -180,10 +180,10 @@ export async function gatewayChatCompletion(params: {
       return {
         ...response,
         model: model.canonicalId,
-        afaq: {
+        mabdaa: {
           request_id: requestId,
           backend: adapter.type,
-          provider: response.afaq?.provider,
+          provider: response.mabdaa?.provider,
           actual_model: actualModel,
           requested_model: model.canonicalId,
           ...(adapter.type !== model.routingBackend

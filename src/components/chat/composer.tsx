@@ -34,25 +34,25 @@ export function Composer({
   };
 
   return (
-    <div className="border-t border-[var(--afaq-border-subtle)] bg-[var(--afaq-bg)] p-3 sm:p-4">
+    <div className="border-t border-[var(--mabdaa-border-subtle)] bg-[var(--mabdaa-bg)] p-3 sm:p-4">
       <div className="mx-auto max-w-3xl">
         <div className="mb-2 flex items-center justify-between gap-2">
           <ModelSelector value={model} onChange={onModelChange} />
-          <span className="text-xs text-[var(--afaq-text-muted)]">
+          <span className="text-xs text-[var(--mabdaa-text-muted)]">
             Enter to send · Shift+Enter for newline
           </span>
         </div>
         <div
           className={cn(
-            "rounded-[14px] border border-[var(--afaq-border)] bg-[var(--afaq-bg-elevated)] p-2",
-            "focus-within:ring-2 focus-within:ring-[var(--afaq-accent)]",
+            "rounded-[14px] border border-[var(--mabdaa-border)] bg-[var(--mabdaa-bg-elevated)] p-2",
+            "focus-within:ring-2 focus-within:ring-[var(--mabdaa-accent)]",
           )}
         >
           <Textarea
             ref={ref}
             value={text}
             onChange={(e) => setText(e.target.value)}
-            placeholder="Message AFAQ…"
+            placeholder="Message Mabdaa…"
             className="min-h-[72px] resize-none border-0 bg-transparent focus-visible:ring-0"
             onKeyDown={(e) => {
               if (e.key === "Enter" && !e.shiftKey) {

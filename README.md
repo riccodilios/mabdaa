@@ -1,16 +1,16 @@
-# AFAQ (آفاق)
+# Mabdaa (مبدأ)
 
 **INTELLIGENCE, WITHOUT BOUNDARIES.**
 
-AFAQ is a multi-model AI platform: chat workspace, OpenAI-compatible developer API, and an inference gateway that routes to operator-configured free backends (OmniRoute, FreeLLMAPI) — not a thin wrapper around paid ChatGPT / OpenRouter / Claude commercial APIs.
+Mabdaa is a multi-model AI platform: chat workspace, OpenAI-compatible developer API, and an inference gateway that routes to operator-configured free backends (OmniRoute, FreeLLMAPI) — not a thin wrapper around paid ChatGPT / OpenRouter / Claude commercial APIs.
 
 ## Product surfaces
 
 | Surface | Purpose |
 | --- | --- |
-| **AFAQ Chat** | Authenticated workspace with streaming conversations |
-| **AFAQ API** | Public ` /v1` OpenAI-compatible API + key management |
-| **AFAQ Engine** | Gateway: auth, quotas, routing, usage, adapters |
+| **Mabdaa Chat** | Authenticated workspace with streaming conversations |
+| **Mabdaa API** | Public ` /v1` OpenAI-compatible API + key management |
+| **Mabdaa Engine** | Gateway: auth, quotas, routing, usage, adapters |
 
 ## Stack
 
@@ -36,13 +36,13 @@ Open [http://localhost:3000](http://localhost:3000).
 import OpenAI from "openai";
 
 const client = new OpenAI({
-  apiKey: process.env.AFAQ_API_KEY,
+  apiKey: process.env.MABDAA_API_KEY,
   baseURL: "http://localhost:3000/v1",
 });
 
 const response = await client.chat.completions.create({
-  model: "afaq/auto",
-  messages: [{ role: "user", content: "Hello from AFAQ" }],
+  model: "mabdaa/auto",
+  messages: [{ role: "user", content: "Hello from Mabdaa" }],
 });
 
 console.log(response.choices[0].message.content);
@@ -83,4 +83,4 @@ Create an API key in `/app/developers/keys` after signing in (requires database)
 
 ## Brand
 
-Central config: `src/lib/brand.ts` (name, Arabic آفاق, colors, domain).
+Central config: `src/lib/brand.ts` (name, Arabic مبدأ, colors, domain).

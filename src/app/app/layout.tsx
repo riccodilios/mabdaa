@@ -37,12 +37,12 @@ export default async function AppLayout({
       <div className="flex min-h-screen items-center justify-center p-6">
         <div className="max-w-md text-center">
           <h1 className="text-xl font-semibold">Sign in required</h1>
-          <p className="mt-2 text-sm text-[var(--afaq-text-muted)]">
-            Access the AFAQ workspace with your account.
+          <p className="mt-2 text-sm text-[var(--mabdaa-text-muted)]">
+            Access the Mabdaa workspace with your account.
           </p>
           <Link
             href="/sign-in"
-            className="mt-4 inline-block text-[var(--afaq-accent)]"
+            className="mt-4 inline-block text-[var(--mabdaa-accent)]"
           >
             Sign in
           </Link>
@@ -58,7 +58,7 @@ export default async function AppLayout({
       </div>
       <div className="flex min-w-0 flex-1 flex-col">
         {!clerkOk ? (
-          <div className="border-b border-[var(--afaq-border)] bg-[var(--afaq-bg-muted)] px-4 py-2 text-xs text-[var(--afaq-text-muted)]">
+          <div className="border-b border-[var(--mabdaa-border)] bg-[var(--mabdaa-bg-muted)] px-4 py-2 text-xs text-[var(--mabdaa-text-muted)]">
             Clerk is not configured — UI is available for local development.
             Set NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY and CLERK_SECRET_KEY for auth.
             Enable GATEWAY_ENABLE_TEST_ADAPTER=true to exercise chat without

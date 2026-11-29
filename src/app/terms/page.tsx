@@ -4,11 +4,11 @@ export default function TermsPage() {
   return (
     <MarketingShell
       title="Terms of service"
-      description="Baseline terms for AFAQ deployments."
+      description="Baseline terms for Mabdaa deployments."
     >
-      <div className="max-w-2xl space-y-4 text-sm text-[var(--afaq-text-muted)]">
+      <div className="max-w-2xl space-y-4 text-sm text-[var(--mabdaa-text-muted)]">
         <p>
-          AFAQ provides software to route requests through operator-configured
+          Mabdaa provides software to route requests through operator-configured
           inference backends. Operators are responsible for complying with the
           terms of each upstream free-tier provider and with FreeLLMAPI /
           OmniRoute licensing and disclaimers.

@@ -1,8 +1,8 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
-  output: "standalone",
-  // cacheComponents disabled: AFAQ relies on dynamic auth, streaming APIs, and live model catalogues
+  // Do not set output: "standalone" — Netlify's Next.js runtime manages packaging.
+  // cacheComponents disabled: Mabdaa relies on dynamic auth, streaming APIs, and live model catalogues
   async rewrites() {
     return [
       // OpenAI-compatible public surface at /v1 → App Router handlers under /api/v1

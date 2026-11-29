@@ -26,7 +26,7 @@ export default async function AdminLayout({
   if (clerkOk && !session) {
     return (
       <div className="flex min-h-screen items-center justify-center p-6">
-        <p className="text-sm text-[var(--afaq-text-muted)]">
+        <p className="text-sm text-[var(--mabdaa-text-muted)]">
           Admin access required.
         </p>
       </div>
@@ -35,7 +35,7 @@ export default async function AdminLayout({
 
   return (
     <div className="flex min-h-screen">
-      <aside className="w-56 shrink-0 border-r border-[var(--afaq-border-subtle)] bg-[var(--afaq-bg-elevated)] p-4">
+      <aside className="w-56 shrink-0 border-r border-[var(--mabdaa-border-subtle)] bg-[var(--mabdaa-bg-elevated)] p-4">
         <Link
           href="/admin"
           className="text-sm font-semibold"
@@ -48,7 +48,7 @@ export default async function AdminLayout({
             <Link
               key={l.href}
               href={l.href}
-              className="block rounded-lg px-2 py-1.5 text-sm text-[var(--afaq-text-muted)] hover:bg-[var(--afaq-bg-muted)] hover:text-[var(--afaq-text)]"
+              className="block rounded-lg px-2 py-1.5 text-sm text-[var(--mabdaa-text-muted)] hover:bg-[var(--mabdaa-bg-muted)] hover:text-[var(--mabdaa-text)]"
             >
               {l.label}
             </Link>
@@ -56,7 +56,7 @@ export default async function AdminLayout({
         </nav>
         <Link
           href="/app"
-          className="mt-8 block text-xs text-[var(--afaq-accent)]"
+          className="mt-8 block text-xs text-[var(--mabdaa-accent)]"
         >
           ← Back to app
         </Link>

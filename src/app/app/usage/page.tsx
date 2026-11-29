@@ -23,12 +23,12 @@ export default async function UsagePage() {
       >
         Usage
       </h1>
-      <p className="mt-2 text-sm text-[var(--afaq-text-muted)]">
+      <p className="mt-2 text-sm text-[var(--mabdaa-text-muted)]">
         Chat and API traffic share the same quota accounting.
       </p>
 
       {!userId ? (
-        <p className="mt-8 text-sm text-[var(--afaq-text-muted)]">
+        <p className="mt-8 text-sm text-[var(--mabdaa-text-muted)]">
           Sign in with a configured database to view usage.
         </p>
       ) : (
@@ -54,8 +54,8 @@ export default async function UsagePage() {
 
 function Stat({ label, value }: { label: string; value: string }) {
   return (
-    <div className="rounded-[12px] border border-[var(--afaq-border)] bg-[var(--afaq-bg-elevated)] p-4">
-      <p className="text-xs text-[var(--afaq-text-muted)]">{label}</p>
+    <div className="rounded-[12px] border border-[var(--mabdaa-border)] bg-[var(--mabdaa-bg-elevated)] p-4">
+      <p className="text-xs text-[var(--mabdaa-text-muted)]">{label}</p>
       <p className="mt-1 text-xl font-semibold tabular-nums">{value}</p>
     </div>
   );

@@ -19,7 +19,7 @@ export default async function AdminModelsPage() {
       <h1 className="text-2xl font-semibold" style={{ fontFamily: "var(--font-display)" }}>
         Models
       </h1>
-      <p className="mt-2 text-sm text-[var(--afaq-text-muted)]">
+      <p className="mt-2 text-sm text-[var(--mabdaa-text-muted)]">
         Canonical registry. Enable/disable and mappings are stored in PostgreSQL
         when DATABASE_URL is set.
       </p>
@@ -27,19 +27,19 @@ export default async function AdminModelsPage() {
         {models.map((m) => (
           <li
             key={m.canonicalId}
-            className="rounded-lg border border-[var(--afaq-border)] px-3 py-2"
+            className="rounded-lg border border-[var(--mabdaa-border)] px-3 py-2"
           >
             <span className="font-medium">{m.displayName}</span>
-            <span className="ml-2 font-mono text-xs text-[var(--afaq-text-muted)]">
+            <span className="ml-2 font-mono text-xs text-[var(--mabdaa-text-muted)]">
               {m.canonicalId}
             </span>
-            <span className="ml-2 text-xs text-[var(--afaq-text-muted)]">
+            <span className="ml-2 text-xs text-[var(--mabdaa-text-muted)]">
               → {m.upstreamModelId} via {m.routingBackend}
             </span>
           </li>
         ))}
         {models.length === 0 ? (
-          <li className="text-[var(--afaq-text-muted)]">No models discovered.</li>
+          <li className="text-[var(--mabdaa-text-muted)]">No models discovered.</li>
         ) : null}
       </ul>
     </div>

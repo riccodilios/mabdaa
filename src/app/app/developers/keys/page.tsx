@@ -83,8 +83,8 @@ export default function ApiKeysPage() {
       >
         API keys
       </h1>
-      <p className="mt-2 text-sm text-[var(--afaq-text-muted)]">
-        Keys authenticate against AFAQ only. Plaintext is shown once at creation.
+      <p className="mt-2 text-sm text-[var(--mabdaa-text-muted)]">
+        Keys authenticate against Mabdaa only. Plaintext is shown once at creation.
       </p>
 
       <div className="mt-6 flex gap-2">
@@ -97,37 +97,37 @@ export default function ApiKeysPage() {
       </div>
 
       {secret ? (
-        <div className="mt-4 rounded-[12px] border border-[var(--afaq-accent)] bg-[var(--afaq-bg-elevated)] p-4 text-sm">
+        <div className="mt-4 rounded-[12px] border border-[var(--mabdaa-accent)] bg-[var(--mabdaa-bg-elevated)] p-4 text-sm">
           <p className="font-medium">Copy your key now</p>
           <code className="mt-2 block break-all font-mono text-xs">{secret}</code>
-          <p className="mt-2 text-xs text-[var(--afaq-text-muted)]">
+          <p className="mt-2 text-xs text-[var(--mabdaa-text-muted)]">
             It will not be shown again.
           </p>
         </div>
       ) : null}
 
       {error ? (
-        <p className="mt-4 text-sm text-[var(--afaq-danger)]">{error}</p>
+        <p className="mt-4 text-sm text-[var(--mabdaa-danger)]">{error}</p>
       ) : null}
 
       <ul className="mt-8 space-y-3">
         {loading ? (
-          <li className="text-sm text-[var(--afaq-text-muted)]">Loading…</li>
+          <li className="text-sm text-[var(--mabdaa-text-muted)]">Loading…</li>
         ) : keys.length === 0 ? (
-          <li className="text-sm text-[var(--afaq-text-muted)]">No keys yet.</li>
+          <li className="text-sm text-[var(--mabdaa-text-muted)]">No keys yet.</li>
         ) : (
           keys.map((k) => (
             <li
               key={k.id}
-              className="flex items-center justify-between rounded-[12px] border border-[var(--afaq-border)] bg-[var(--afaq-bg-elevated)] p-4"
+              className="flex items-center justify-between rounded-[12px] border border-[var(--mabdaa-border)] bg-[var(--mabdaa-bg-elevated)] p-4"
             >
               <div>
                 <p className="font-medium">{k.name}</p>
-                <p className="font-mono text-xs text-[var(--afaq-text-muted)]">
+                <p className="font-mono text-xs text-[var(--mabdaa-text-muted)]">
                   {k.masked}
                 </p>
                 {k.revokedAt ? (
-                  <p className="text-xs text-[var(--afaq-danger)]">Revoked</p>
+                  <p className="text-xs text-[var(--mabdaa-danger)]">Revoked</p>
                 ) : null}
               </div>
               {!k.revokedAt ? (

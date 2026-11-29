@@ -26,17 +26,17 @@ export function MessageList({
           className="text-2xl font-semibold tracking-tight"
           style={{ fontFamily: "var(--font-display)" }}
         >
-          AFAQ
+          Mabdaa
         </p>
         <p
-          className="mt-1 text-lg text-[var(--afaq-text-muted)]"
+          className="mt-1 text-lg text-[var(--mabdaa-text-muted)]"
           lang="ar"
           dir="rtl"
           style={{ fontFamily: "var(--font-arabic)" }}
         >
-          آفاق
+          مبدأ
         </p>
-        <p className="mt-4 max-w-md text-sm text-[var(--afaq-text-muted)]">
+        <p className="mt-4 max-w-md text-sm text-[var(--mabdaa-text-muted)]">
           Start a conversation. Choose a model from your configured free
           inference backends, then send a message.
         </p>
@@ -58,7 +58,7 @@ export function MessageList({
             className={cn(
               "max-w-[92%] sm:max-w-[85%]",
               m.role === "user"
-                ? "rounded-[14px] bg-[var(--afaq-bg-muted)] px-4 py-3 text-sm"
+                ? "rounded-[14px] bg-[var(--mabdaa-bg-muted)] px-4 py-3 text-sm"
                 : "w-full",
             )}
           >
@@ -66,7 +66,7 @@ export function MessageList({
               <>
                 <Markdown content={m.content || (m.streaming ? "▍" : "")} />
                 {m.streaming ? (
-                  <span className="mt-1 inline-block h-4 w-1.5 animate-afaq-pulse-soft bg-[var(--afaq-accent)]" />
+                  <span className="mt-1 inline-block h-4 w-1.5 animate-mabdaa-pulse-soft bg-[var(--mabdaa-accent)]" />
                 ) : null}
                 {!m.streaming && m.content ? (
                   <div className="mt-2 flex gap-1 opacity-0 transition-opacity group-hover:opacity-100">

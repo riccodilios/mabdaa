@@ -18,7 +18,7 @@ export default async function AdminUsersPage() {
         Users
       </h1>
       <table className="mt-6 w-full text-left text-sm">
-        <thead className="text-xs text-[var(--afaq-text-muted)]">
+        <thead className="text-xs text-[var(--mabdaa-text-muted)]">
           <tr>
             <th className="py-2">Email</th>
             <th className="py-2">Role</th>
@@ -28,7 +28,7 @@ export default async function AdminUsersPage() {
         </thead>
         <tbody>
           {rows.map((u) => (
-            <tr key={u.id} className="border-t border-[var(--afaq-border-subtle)]">
+            <tr key={u.id} className="border-t border-[var(--mabdaa-border-subtle)]">
               <td className="py-2">{u.email}</td>
               <td className="py-2">{u.role}</td>
               <td className="py-2">{u.plan}</td>
@@ -37,7 +37,7 @@ export default async function AdminUsersPage() {
           ))}
           {rows.length === 0 ? (
             <tr>
-              <td colSpan={4} className="py-6 text-[var(--afaq-text-muted)]">
+              <td colSpan={4} className="py-6 text-[var(--mabdaa-text-muted)]">
                 No users (or database not configured).
               </td>
             </tr>

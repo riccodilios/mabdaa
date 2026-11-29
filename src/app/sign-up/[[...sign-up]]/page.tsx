@@ -13,10 +13,10 @@ export default function SignUpPage() {
         >
           {brand.name} Sign up
         </h1>
-        <p className="max-w-md text-center text-sm text-[var(--afaq-text-muted)]">
+        <p className="max-w-md text-center text-sm text-[var(--mabdaa-text-muted)]">
           Clerk is not configured. Add Clerk keys to enable registration.
         </p>
-        <Link href="/app" className="text-[var(--afaq-accent)]">
+        <Link href="/app" className="text-[var(--mabdaa-accent)]">
           Continue to workspace (dev)
         </Link>
       </div>

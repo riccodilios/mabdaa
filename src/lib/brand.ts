@@ -1,19 +1,19 @@
 /**
- * Central brand configuration for AFAQ (آفاق).
+ * Central brand configuration for Mabdaa (مبدأ).
  * Change name, colors, and domain here — UI reads from this module.
  */
 export const brand = {
-  name: "AFAQ",
-  arabicName: "آفاق",
-  meaning: "Horizons",
+  name: "Mabdaa",
+  arabicName: "مبدأ",
+  meaning: "Principle",
   tagline: "INTELLIGENCE, WITHOUT BOUNDARIES.",
   heroHeadline: "One platform. Every horizon of intelligence.",
   heroSubhead:
     "Access multiple AI models, work in one intelligent workspace, and integrate them into your applications through one unified API.",
   description:
-    "AFAQ is a unified AI platform that gives individuals and developers access to multiple artificial intelligence models through one intelligent interface and one unified API.",
+    "Mabdaa is a unified AI platform that gives individuals and developers access to multiple artificial intelligence models through one intelligent interface and one unified API.",
   domain: process.env.NEXT_PUBLIC_APP_URL ?? "http://localhost:3000",
-  apiDomain: process.env.NEXT_PUBLIC_AFAQ_API_URL ?? "http://localhost:3000/v1",
+  apiDomain: process.env.NEXT_PUBLIC_MABDAA_API_URL ?? "http://localhost:3000/v1",
   colors: {
     accent: "#4F6BED",
     accentMuted: "#3A4FB8",

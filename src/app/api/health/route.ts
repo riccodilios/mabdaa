@@ -46,8 +46,8 @@ export async function GET() {
 
   return NextResponse.json({
     status,
-    product: "AFAQ",
-    arabicName: "آفاق",
+    product: "Mabdaa",
+    arabicName: "مبدأ",
     timestamp: new Date().toISOString(),
     services: {
       clerk: isClerkConfigured(),

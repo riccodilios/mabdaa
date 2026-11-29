@@ -10,8 +10,8 @@ import type { GatewayAuthContext } from "@/lib/gateway/types";
 import { GatewayError } from "@/lib/gateway/types";
 
 /**
- * Authenticate an AFAQ API key (Bearer token).
- * Keys authenticate against AFAQ only — never against upstream providers.
+ * Authenticate an Mabdaa API key (Bearer token).
+ * Keys authenticate against Mabdaa only — never against upstream providers.
  */
 export async function authenticateApiKey(
   authorizationHeader: string | null,

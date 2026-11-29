@@ -13,7 +13,7 @@ import type { InferenceAdapter } from "../types";
  *   `X-OmniRoute-Tokens-In`, `X-OmniRoute-Tokens-Out`, etc.
  *
  * OmniRoute is a local-first OpenAI-compatible proxy (MIT).
- * AFAQ never exposes OmniRoute admin or credentials to end users.
+ * Mabdaa never exposes OmniRoute admin or credentials to end users.
  */
 export function createOmniRouteAdapter(): InferenceAdapter | null {
   const env = getEnv();

@@ -21,11 +21,11 @@ function CodeBlock({
 
   return (
     <div className="group relative my-3">
-      <div className="flex items-center justify-between rounded-t-[10px] border border-b-0 border-[var(--afaq-border)] bg-[var(--afaq-bg)] px-3 py-1.5 text-xs text-[var(--afaq-text-muted)]">
+      <div className="flex items-center justify-between rounded-t-[10px] border border-b-0 border-[var(--mabdaa-border)] bg-[var(--mabdaa-bg)] px-3 py-1.5 text-xs text-[var(--mabdaa-text-muted)]">
         <span>{lang || "code"}</span>
         <button
           type="button"
-          className="inline-flex items-center gap-1 hover:text-[var(--afaq-text)]"
+          className="inline-flex items-center gap-1 hover:text-[var(--mabdaa-text)]"
           onClick={async () => {
             await navigator.clipboard.writeText(text);
             setCopied(true);
@@ -51,7 +51,7 @@ export function Markdown({
   className?: string;
 }) {
   return (
-    <div className={cn("prose-afaq text-sm", className)}>
+    <div className={cn("prose-mabdaa text-sm", className)}>
       <ReactMarkdown
         remarkPlugins={[remarkGfm, remarkMath]}
         rehypePlugins={[rehypeKatex]}
@@ -73,7 +73,7 @@ export function Markdown({
                 href={href}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="text-[var(--afaq-accent)] underline-offset-2 hover:underline"
+                className="text-[var(--mabdaa-accent)] underline-offset-2 hover:underline"
               >
                 {children}
               </a>

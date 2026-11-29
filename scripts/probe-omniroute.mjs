@@ -22,7 +22,7 @@ async function complete(model, stream = false) {
     body: JSON.stringify({
       model,
       messages: [
-        { role: "user", content: "Reply with exactly one word: Horizons" },
+        { role: "user", content: "Reply with exactly one word: Principle" },
       ],
       max_tokens: 64,
       stream,
@@ -53,7 +53,7 @@ async function complete(model, stream = false) {
       provider: res.headers.get("x-omniroute-provider"),
       resolved_model: res.headers.get("x-omniroute-model"),
       stream_chunks: chunks.length,
-      real_inference: Boolean(content && !content.includes("[AFAQ Test")),
+      real_inference: Boolean(content && !content.includes("[Mabdaa Test")),
       error: res.ok ? null : text.slice(0, 300),
     };
   }
@@ -69,7 +69,7 @@ async function complete(model, stream = false) {
     resolved_model: res.headers.get("x-omniroute-model"),
     usage: body?.usage ?? null,
     error: body?.error?.message ?? null,
-    real_inference: Boolean(content && !String(content).includes("[AFAQ Test")),
+    real_inference: Boolean(content && !String(content).includes("[Mabdaa Test")),
   };
 }
 

@@ -1,10 +1,10 @@
 import { createHash, randomBytes, timingSafeEqual } from "crypto";
 
-const KEY_PREFIX = "afaq";
+const KEY_PREFIX = "mabdaa";
 
 /**
- * Generate a cryptographically secure AFAQ API key.
- * Format: afaq_<prefix8>_<secret>
+ * Generate a cryptographically secure Mabdaa API key.
+ * Format: mabdaa_<prefix8>_<secret>
  * Only the hash is stored; plaintext is returned once at creation.
  */
 export function generateApiKey(): {

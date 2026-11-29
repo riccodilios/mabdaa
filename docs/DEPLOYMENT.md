@@ -13,11 +13,11 @@ Run OmniRoute and/or FreeLLMAPI as **separate** internal services. Do not expose
 
 ## Docker
 
-A Dockerfile is provided for the AFAQ Next.js app. Inference backends should use their own compose/stack.
+A Dockerfile is provided for the Mabdaa Next.js app. Inference backends should use their own compose/stack.
 
 ```bash
-docker build -t afaq .
-docker run --env-file .env.local -p 3000:3000 afaq
+docker build -t mabdaa .
+docker run --env-file .env.local -p 3000:3000 mabdaa
 ```
 
 Do not purchase paid infra or activate paid subscriptions without explicit authorization.

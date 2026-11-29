@@ -44,7 +44,7 @@ try {
 
   // Round-trip insert/delete on a throwaway probe via users if present
   if (tables.some((t) => t.table_name === "users")) {
-    const email = `neon-probe-${Date.now()}@afaq.local`;
+    const email = `neon-probe-${Date.now()}@mabdaa.local`;
     const inserted = await sql`
       insert into users (clerk_id, email, display_name)
       values (${`probe_${Date.now()}`}, ${email}, ${"Neon Probe"})

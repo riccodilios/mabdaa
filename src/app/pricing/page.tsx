@@ -22,7 +22,7 @@ const plans = [
   {
     name: "Developer",
     points: [
-      "AFAQ API keys",
+      "Mabdaa API keys",
       "Usage & request logs",
       "OpenAI-compatible /v1 API",
       "Developer dashboard",
@@ -49,7 +49,7 @@ export default function PricingPage() {
         {plans.map((p) => (
           <div
             key={p.name}
-            className="rounded-[12px] border border-[var(--afaq-border)] bg-[var(--afaq-bg-elevated)] p-6"
+            className="rounded-[12px] border border-[var(--mabdaa-border)] bg-[var(--mabdaa-bg-elevated)] p-6"
           >
             <h2
               className="text-xl font-semibold"
@@ -57,7 +57,7 @@ export default function PricingPage() {
             >
               {p.name}
             </h2>
-            <ul className="mt-4 space-y-2 text-sm text-[var(--afaq-text-muted)]">
+            <ul className="mt-4 space-y-2 text-sm text-[var(--mabdaa-text-muted)]">
               {p.points.map((pt) => (
                 <li key={pt}>— {pt}</li>
               ))}

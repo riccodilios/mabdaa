@@ -28,7 +28,7 @@ export default async function AdminSystemPage() {
       {config.warnings.length ? (
         <div className="mt-6">
           <h2 className="font-medium">Warnings</h2>
-          <ul className="mt-2 list-disc pl-5 text-sm text-[var(--afaq-text-muted)]">
+          <ul className="mt-2 list-disc pl-5 text-sm text-[var(--mabdaa-text-muted)]">
             {config.warnings.map((w) => (
               <li key={w}>{w}</li>
             ))}

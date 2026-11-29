@@ -8,7 +8,7 @@ export const dynamic = "force-dynamic";
 
 async function resolveAuth(req: Request) {
   const authHeader = req.headers.get("authorization");
-  if (authHeader?.startsWith("Bearer afaq_")) {
+  if (authHeader?.startsWith("Bearer mabdaa_")) {
     return authenticateApiKey(authHeader);
   }
   const session = await requireSession();
@@ -26,7 +26,7 @@ export async function GET(req: Request) {
     const quota = await getUserQuotaSummary(auth.userId);
 
     return Response.json({
-      object: "afaq.account",
+      object: "mabdaa.account",
       id: auth.userId,
       email: user?.email ?? null,
       plan: user?.plan ?? auth.plan,

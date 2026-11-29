@@ -9,7 +9,7 @@ export default async function AdminSettingsPage() {
       <h1 className="text-2xl font-semibold" style={{ fontFamily: "var(--font-display)" }}>
         Admin settings
       </h1>
-      <p className="mt-2 text-sm text-[var(--afaq-text-muted)]">
+      <p className="mt-2 text-sm text-[var(--mabdaa-text-muted)]">
         Brand and domain are configured in code and environment — not editable
         here to avoid accidental production changes without review.
       </p>

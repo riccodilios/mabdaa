@@ -47,7 +47,7 @@ async function main() {
           messages: [
             {
               role: "user",
-              content: "Reply with exactly one word: Horizons",
+              content: "Reply with exactly one word: Principle",
             },
           ],
           max_tokens: 32,
@@ -71,7 +71,7 @@ async function main() {
           routed_via: res.headers.get("x-routed-via"),
           usage: body?.usage ?? null,
           error: body?.error?.message ?? null,
-          real_inference: Boolean(content && !String(content).includes("[AFAQ Test")),
+          real_inference: Boolean(content && !String(content).includes("[Mabdaa Test")),
         }),
       );
       if (res.ok && content) break;

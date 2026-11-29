@@ -3,7 +3,7 @@ import { brand } from "@/lib/brand";
 
 export function SiteFooter() {
   return (
-    <footer className="border-t border-[var(--afaq-border-subtle)] bg-[var(--afaq-bg-elevated)]">
+    <footer className="border-t border-[var(--mabdaa-border-subtle)] bg-[var(--mabdaa-bg-elevated)]">
       <div className="mx-auto grid max-w-6xl gap-8 px-4 py-12 sm:px-6 md:grid-cols-4">
         <div className="md:col-span-2">
           <div className="flex items-baseline gap-2">
@@ -13,21 +13,21 @@ export function SiteFooter() {
             >
               {brand.name}
             </span>
-            <span lang="ar" dir="rtl" className="text-[var(--afaq-text-muted)]">
+            <span lang="ar" dir="rtl" className="text-[var(--mabdaa-text-muted)]">
               {brand.arabicName}
             </span>
           </div>
-          <p className="mt-3 max-w-md text-sm text-[var(--afaq-text-muted)]">
+          <p className="mt-3 max-w-md text-sm text-[var(--mabdaa-text-muted)]">
             {brand.tagline}
           </p>
-          <p className="mt-2 max-w-md text-sm text-[var(--afaq-text-muted)]">
-            Horizons of intelligence — chat workspace, multi-model routing, and
+          <p className="mt-2 max-w-md text-sm text-[var(--mabdaa-text-muted)]">
+            Principle of intelligence — chat workspace, multi-model routing, and
             one OpenAI-compatible developer API.
           </p>
         </div>
         <div>
           <h3 className="text-sm font-medium">Product</h3>
-          <ul className="mt-3 space-y-2 text-sm text-[var(--afaq-text-muted)]">
+          <ul className="mt-3 space-y-2 text-sm text-[var(--mabdaa-text-muted)]">
             <li>
               <Link href="/models">Models</Link>
             </li>
@@ -44,7 +44,7 @@ export function SiteFooter() {
         </div>
         <div>
           <h3 className="text-sm font-medium">Company</h3>
-          <ul className="mt-3 space-y-2 text-sm text-[var(--afaq-text-muted)]">
+          <ul className="mt-3 space-y-2 text-sm text-[var(--mabdaa-text-muted)]">
             <li>
               <Link href="/about">About</Link>
             </li>
@@ -60,7 +60,7 @@ export function SiteFooter() {
           </ul>
         </div>
       </div>
-      <div className="border-t border-[var(--afaq-border-subtle)] py-4 text-center text-xs text-[var(--afaq-text-muted)]">
+      <div className="border-t border-[var(--mabdaa-border-subtle)] py-4 text-center text-xs text-[var(--mabdaa-text-muted)]">
         © {new Date().getFullYear()} {brand.name}. Built for developers and
         explorers.
       </div>

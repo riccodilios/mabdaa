@@ -31,7 +31,7 @@ export async function requireSession(): Promise<SessionContext | null> {
   const email =
     clerkUser?.primaryEmailAddress?.emailAddress ??
     clerkUser?.emailAddresses?.[0]?.emailAddress ??
-    `${userId}@users.afaq.local`;
+    `${userId}@users.mabdaa.local`;
 
   const user =
     (await syncUserFromClerk({

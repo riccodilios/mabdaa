@@ -53,7 +53,7 @@ export type ChatCompletionResponse = {
   model: string;
   choices: ChatCompletionChoice[];
   usage?: UsageInfo;
-  afaq?: {
+  mabdaa?: {
     request_id: string;
     backend: BackendType;
     provider?: string;

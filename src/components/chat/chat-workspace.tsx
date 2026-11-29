@@ -70,7 +70,7 @@ export function ChatWorkspace({
           signal: controller.signal,
           body: JSON.stringify({
             conversationId: convIdRef.current,
-            model: model || "afaq/auto",
+            model: model || "mabdaa/auto",
             stream: true,
             messages: nextMessages
               .filter((m) => m.role === "user" || m.role === "assistant")
@@ -183,7 +183,7 @@ export function ChatWorkspace({
         <div ref={bottomRef} />
       </div>
       {error ? (
-        <p className="px-4 text-center text-xs text-[var(--afaq-danger)]">
+        <p className="px-4 text-center text-xs text-[var(--mabdaa-danger)]">
           {error}
         </p>
       ) : null}

@@ -23,21 +23,21 @@ export default async function ProjectsPage() {
       >
         Projects
       </h1>
-      <p className="mt-2 text-sm text-[var(--afaq-text-muted)]">
+      <p className="mt-2 text-sm text-[var(--mabdaa-text-muted)]">
         Organize conversations into projects. Create projects via the API or
         upcoming UI controls.
       </p>
       {rows.length === 0 ? (
-        <p className="mt-8 text-sm text-[var(--afaq-text-muted)]">
+        <p className="mt-8 text-sm text-[var(--mabdaa-text-muted)]">
           No projects yet.
         </p>
       ) : (
-        <ul className="mt-8 divide-y divide-[var(--afaq-border-subtle)]">
+        <ul className="mt-8 divide-y divide-[var(--mabdaa-border-subtle)]">
           {rows.map((p) => (
             <li key={p.id} className="py-3">
               <p className="font-medium">{p.name}</p>
               {p.description ? (
-                <p className="text-sm text-[var(--afaq-text-muted)]">
+                <p className="text-sm text-[var(--mabdaa-text-muted)]">
                   {p.description}
                 </p>
               ) : null}

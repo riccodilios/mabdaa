@@ -21,7 +21,7 @@ export default async function AdminProvidersPage() {
       <h1 className="text-2xl font-semibold" style={{ fontFamily: "var(--font-display)" }}>
         Providers
       </h1>
-      <p className="mt-2 text-sm text-[var(--afaq-text-muted)]">
+      <p className="mt-2 text-sm text-[var(--mabdaa-text-muted)]">
         Configuration status only — credential values are never shown.
       </p>
       <ul className="mt-6 space-y-3 text-sm">

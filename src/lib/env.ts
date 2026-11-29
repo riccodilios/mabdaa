@@ -3,7 +3,7 @@ import { z } from "zod";
 const envSchema = z.object({
   NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
   NEXT_PUBLIC_APP_URL: z.string().url().default("http://localhost:3000"),
-  NEXT_PUBLIC_AFAQ_API_URL: z.string().url().optional(),
+  NEXT_PUBLIC_MABDAA_API_URL: z.string().url().optional(),
 
   // Clerk
   NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY: z.string().optional(),
@@ -46,14 +46,14 @@ const envSchema = z.object({
   DEFAULT_RATE_LIMIT_RPM: z.coerce.number().default(20),
 
   // Admin bootstrap (comma-separated Clerk user IDs)
-  AFAQ_SUPER_ADMIN_CLERK_IDS: z.string().optional(),
+  MABDAA_SUPER_ADMIN_CLERK_IDS: z.string().optional(),
 
   /**
-   * Development-only AFAQ API bearer token for local OpenAI-compatible testing
+   * Development-only Mabdaa API bearer token for local OpenAI-compatible testing
    * when DATABASE_URL / Clerk session are unavailable. Never use in production.
-   * Example: AFAQ_DEV_API_KEY=afaq_dev_local_only
+   * Example: MABDAA_DEV_API_KEY=mabdaa_dev_local_only
    */
-  AFAQ_DEV_API_KEY: z.string().optional(),
+  MABDAA_DEV_API_KEY: z.string().optional(),
 });
 
 export type Env = z.infer<typeof envSchema>;

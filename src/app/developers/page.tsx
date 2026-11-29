@@ -6,21 +6,21 @@ import { brand } from "@/lib/brand";
 export default function DevelopersPage() {
   return (
     <MarketingShell
-      title="AFAQ API"
-      description="One OpenAI-compatible surface. Your applications talk to AFAQ — never directly to OmniRoute, FreeLLMAPI, or upstream free-tier providers."
+      title="Mabdaa API"
+      description="One OpenAI-compatible surface. Your applications talk to Mabdaa — never directly to OmniRoute, FreeLLMAPI, or upstream free-tier providers."
     >
       <div className="space-y-10">
-        <pre className="overflow-x-auto rounded-[12px] border border-[var(--afaq-border)] bg-[var(--afaq-bg-elevated)] p-4 text-sm">
+        <pre className="overflow-x-auto rounded-[12px] border border-[var(--mabdaa-border)] bg-[var(--mabdaa-bg-elevated)] p-4 text-sm">
 {`import OpenAI from "openai";
 
 const client = new OpenAI({
-  apiKey: process.env.AFAQ_API_KEY,
+  apiKey: process.env.MABDAA_API_KEY,
   baseURL: "${brand.apiDomain}",
 });
 
 const response = await client.chat.completions.create({
-  model: "afaq/auto",
-  messages: [{ role: "user", content: "Hello from AFAQ" }],
+  model: "mabdaa/auto",
+  messages: [{ role: "user", content: "Hello from Mabdaa" }],
 });
 
 console.log(response.choices[0].message.content);`}
@@ -28,7 +28,7 @@ console.log(response.choices[0].message.content);`}
 
         <div>
           <h2 className="text-lg font-medium">Endpoints</h2>
-          <ul className="mt-3 space-y-2 font-mono text-sm text-[var(--afaq-text-muted)]">
+          <ul className="mt-3 space-y-2 font-mono text-sm text-[var(--mabdaa-text-muted)]">
             <li>POST /v1/chat/completions</li>
             <li>GET /v1/models</li>
             <li>GET /v1/usage</li>

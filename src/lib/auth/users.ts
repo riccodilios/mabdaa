@@ -21,7 +21,7 @@ export async function syncUserFromClerk(params: {
     .where(eq(users.clerkId, params.clerkId))
     .limit(1);
 
-  const superAdmins = parseSuperAdminIds(getEnv().AFAQ_SUPER_ADMIN_CLERK_IDS);
+  const superAdmins = parseSuperAdminIds(getEnv().MABDAA_SUPER_ADMIN_CLERK_IDS);
   const bootstrapRole: Role = superAdmins.has(params.clerkId)
     ? "super_admin"
     : "user";

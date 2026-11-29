@@ -8,11 +8,11 @@ import {
 } from "./crypto";
 
 describe("api key crypto", () => {
-  it("generates afaq_ prefixed keys with unique prefix and hash", () => {
+  it("generates mabdaa_ prefixed keys with unique prefix and hash", () => {
     const a = generateApiKey();
     const b = generateApiKey();
-    expect(a.plaintext.startsWith("afaq_")).toBe(true);
-    expect(a.prefix.startsWith("afaq_")).toBe(true);
+    expect(a.plaintext.startsWith("mabdaa_")).toBe(true);
+    expect(a.prefix.startsWith("mabdaa_")).toBe(true);
     expect(a.hash).toHaveLength(64);
     expect(a.plaintext).not.toEqual(b.plaintext);
     expect(a.prefix).not.toEqual(b.prefix);

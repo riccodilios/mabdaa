@@ -1,8 +1,8 @@
 /**
- * End-to-end real inference verification for AFAQ.
+ * End-to-end real inference verification for Mabdaa.
  * Never prints API keys or full private prompts.
  *
- * Prereqs: OmniRoute :20128, FreeLLMAPI :3001, AFAQ :3000 with env configured.
+ * Prereqs: OmniRoute :20128, FreeLLMAPI :3001, Mabdaa :3000 with env configured.
  */
 import fs from "fs";
 import path from "path";
@@ -23,7 +23,7 @@ function loadEnvLocal() {
 }
 
 const env = { ...loadEnvLocal(), ...process.env };
-const AFAQ = (env.NEXT_PUBLIC_APP_URL || "http://localhost:3000").replace(
+const Mabdaa = (env.NEXT_PUBLIC_APP_URL || "http://localhost:3000").replace(
   /\/$/,
   "",
 );
@@ -88,14 +88,14 @@ async function probeBackend(name, base, key) {
         headers,
         body: JSON.stringify({
           model,
-          messages: [{ role: "user", content: "Reply with one word: Horizons" }],
+          messages: [{ role: "user", content: "Reply with one word: Principle" }],
           max_tokens: 48,
           stream: false,
         }),
       });
       const json = await res.json().catch(() => ({}));
       const content = json?.choices?.[0]?.message?.content;
-      if (res.ok && content && !String(content).includes("[AFAQ Test")) {
+      if (res.ok && content && !String(content).includes("[Mabdaa Test")) {
         success = {
           model,
           latency_ms: Date.now() - started,
@@ -117,7 +117,7 @@ async function probeBackend(name, base, key) {
       headers,
       body: JSON.stringify({
         model: success.model,
-        messages: [{ role: "user", content: "Reply with one word: Horizons" }],
+        messages: [{ role: "user", content: "Reply with one word: Principle" }],
         max_tokens: 48,
         stream: true,
       }),
@@ -125,7 +125,7 @@ async function probeBackend(name, base, key) {
     const streamText = await streamRes.text();
     const hasDelta =
       /"content"\s*:\s*"[^"]+/.test(streamText) ||
-      /Horizons|horizon|Boundless/i.test(streamText);
+      /Principle|horizon|Boundless/i.test(streamText);
     const streamOk =
       streamRes.ok && streamText.includes("data:") && hasDelta;
 
@@ -153,7 +153,7 @@ async function main() {
   for (const [name, url] of [
     ["OmniRoute service", OMNI.replace(/\/v1$/, "")],
     ["FreeLLMAPI service", FREE.replace(/\/v1$/, "")],
-    ["AFAQ service", AFAQ],
+    ["Mabdaa service", Mabdaa],
   ]) {
     try {
       const res = await fetch(url, { method: "GET" });
@@ -166,27 +166,27 @@ async function main() {
   const omni = await probeBackend("OmniRoute", OMNI, env.OMNIROUTE_API_KEY);
   const free = await probeBackend("FreeLLMAPI", FREE, env.FREELLMAPI_API_KEY);
 
-  // AFAQ health
-  const health = await fetch(`${AFAQ}/api/health`).then((r) => r.json());
+  // Mabdaa health
+  const health = await fetch(`${Mabdaa}/api/health`).then((r) => r.json());
   record(
-    "AFAQ backends configured",
+    "Mabdaa backends configured",
     health?.services?.backends?.omniroute && health?.services?.backends?.freellmapi
       ? "tested"
       : "failed",
     JSON.stringify(health?.services?.backends),
   );
   const adapterTypes = (health?.adapters ?? []).map((a) => a.type).join(",");
-  record("AFAQ adapters healthy", "tested", adapterTypes);
+  record("Mabdaa adapters healthy", "tested", adapterTypes);
 
-  const afaqKey = env.AFAQ_DEV_API_KEY || env.AFAQ_API_KEY;
-  const afaqHeaders = {
+  const mabdaaKey = env.MABDAA_DEV_API_KEY || env.MABDAA_API_KEY;
+  const mabdaaHeaders = {
     "Content-Type": "application/json",
-    ...(afaqKey ? { Authorization: `Bearer ${afaqKey}` } : {}),
+    ...(mabdaaKey ? { Authorization: `Bearer ${mabdaaKey}` } : {}),
   };
 
   // Sync models
-  const syncRes = await fetch(`${AFAQ}/api/models?sync=true`, {
-    headers: afaqHeaders,
+  const syncRes = await fetch(`${Mabdaa}/api/models?sync=true`, {
+    headers: mabdaaHeaders,
   });
   const syncBody = await syncRes.json().catch(() => ({}));
   const models = syncBody.models ?? [];
@@ -194,7 +194,7 @@ async function main() {
   const omniModels = realModels.filter((m) => m.routingBackend === "omniroute");
   const freeModels = realModels.filter((m) => m.routingBackend === "freellmapi");
   record(
-    "AFAQ model registry",
+    "Mabdaa model registry",
     realModels.length > 0 ? "tested" : "failed",
     `total=${models.length} real=${realModels.length} omniroute=${omniModels.length} freellmapi=${freeModels.length}`,
   );
@@ -209,18 +209,18 @@ async function main() {
     freeModels.find((m) => /qwen|ovh/i.test(m.upstreamModelId)) ||
     freeModels[0];
 
-  async function afaqComplete(label, modelId, stream) {
+  async function mabdaaComplete(label, modelId, stream) {
     if (!modelId) {
       record(label, "blocked", "No discovered model");
       return;
     }
     const started = Date.now();
-    const res = await fetch(`${AFAQ}/api/v1/chat/completions`, {
+    const res = await fetch(`${Mabdaa}/api/v1/chat/completions`, {
       method: "POST",
-      headers: afaqHeaders,
+      headers: mabdaaHeaders,
       body: JSON.stringify({
         model: modelId,
-        messages: [{ role: "user", content: "Reply with one word: Horizons" }],
+        messages: [{ role: "user", content: "Reply with one word: Principle" }],
         max_tokens: 64,
         stream,
       }),
@@ -230,11 +230,11 @@ async function main() {
       const text = await res.text();
       const hasContent =
         /"content"\s*:\s*"[^"\\]/.test(text) ||
-        /Horizons|horizon/i.test(text);
+        /Principle|horizon/i.test(text);
       const ok =
         res.ok &&
         text.includes("data:") &&
-        !text.includes("[AFAQ Test") &&
+        !text.includes("[Mabdaa Test") &&
         hasContent;
       record(
         label,
@@ -249,48 +249,48 @@ async function main() {
     const ok =
       res.ok &&
       content &&
-      !String(content).includes("[AFAQ Test");
+      !String(content).includes("[Mabdaa Test");
     record(
       label,
       ok ? "tested" : "failed",
-      `model=${modelId} HTTP ${res.status} latency_ms=${Date.now() - started} backend=${json?.afaq?.backend ?? "?"} actual=${json?.afaq?.actual_model ?? "?"} preview=${JSON.stringify(String(content || json?.error?.message || "").slice(0, 48))} tokens=${json?.usage?.total_tokens ?? "n/a"}`,
+      `model=${modelId} HTTP ${res.status} latency_ms=${Date.now() - started} backend=${json?.mabdaa?.backend ?? "?"} actual=${json?.mabdaa?.actual_model ?? "?"} preview=${JSON.stringify(String(content || json?.error?.message || "").slice(0, 48))} tokens=${json?.usage?.total_tokens ?? "n/a"}`,
     );
   }
 
-  await afaqComplete(
-    "AFAQ API real inference (OmniRoute)",
+  await mabdaaComplete(
+    "Mabdaa API real inference (OmniRoute)",
     omniPick?.canonicalId,
     false,
   );
-  await afaqComplete(
-    "AFAQ API streaming (OmniRoute)",
+  await mabdaaComplete(
+    "Mabdaa API streaming (OmniRoute)",
     omniPick?.canonicalId,
     true,
   );
-  await afaqComplete(
-    "AFAQ API real inference (FreeLLMAPI)",
+  await mabdaaComplete(
+    "Mabdaa API real inference (FreeLLMAPI)",
     freePick?.canonicalId,
     false,
   );
-  // Chat uses /api/chat — test explicitly (session or AFAQ_DEV_API_KEY)
+  // Chat uses /api/chat — test explicitly (session or MABDAA_DEV_API_KEY)
   if (omniPick) {
     const started = Date.now();
-    const res = await fetch(`${AFAQ}/api/chat`, {
+    const res = await fetch(`${Mabdaa}/api/chat`, {
       method: "POST",
-      headers: afaqHeaders,
+      headers: mabdaaHeaders,
       body: JSON.stringify({
         model: omniPick.canonicalId,
-        messages: [{ role: "user", content: "Reply with one word: Horizons" }],
+        messages: [{ role: "user", content: "Reply with one word: Principle" }],
         stream: true,
       }),
     });
     const text = await res.text();
     const ok =
       res.ok &&
-      !text.includes("[AFAQ Test") &&
-      (text.includes("data:") || /"content"|Horizons|horizon/i.test(text));
+      !text.includes("[Mabdaa Test") &&
+      (text.includes("data:") || /"content"|Principle|horizon/i.test(text));
     record(
-      "AFAQ Chat real inference",
+      "Mabdaa Chat real inference",
       ok ? "tested" : "failed",
       `HTTP ${res.status} latency_ms=${Date.now() - started} bytes=${text.length}`,
     );
@@ -299,28 +299,28 @@ async function main() {
   // Confirm FreeLLMAPI-mapped model stays on FreeLLMAPI (no silent OmniRoute alias merge)
   if (freePick) {
     const started = Date.now();
-    const res = await fetch(`${AFAQ}/api/v1/chat/completions`, {
+    const res = await fetch(`${Mabdaa}/api/v1/chat/completions`, {
       method: "POST",
-      headers: afaqHeaders,
+      headers: mabdaaHeaders,
       body: JSON.stringify({
         model: freePick.canonicalId,
-        messages: [{ role: "user", content: "Reply with one word: Horizons" }],
+        messages: [{ role: "user", content: "Reply with one word: Principle" }],
         max_tokens: 64,
         stream: false,
       }),
     });
     const json = await res.json().catch(() => ({}));
-    const backend = json?.afaq?.backend;
+    const backend = json?.mabdaa?.backend;
     const content = json?.choices?.[0]?.message?.content;
     const ok =
       res.ok &&
       backend === "freellmapi" &&
       content &&
-      !String(content).includes("[AFAQ Test");
+      !String(content).includes("[Mabdaa Test");
     record(
-      "AFAQ FreeLLMAPI routing isolation",
+      "Mabdaa FreeLLMAPI routing isolation",
       ok ? "tested" : "failed",
-      `model=${freePick.canonicalId} HTTP ${res.status} latency_ms=${Date.now() - started} backend=${backend ?? "?"} actual=${json?.afaq?.actual_model ?? "?"}`,
+      `model=${freePick.canonicalId} HTTP ${res.status} latency_ms=${Date.now() - started} backend=${backend ?? "?"} actual=${json?.mabdaa?.actual_model ?? "?"}`,
     );
   }
 
@@ -369,11 +369,11 @@ async function main() {
   );
 
   const md = [
-    `# AFAQ Real Inference Verification Report`,
+    `# Mabdaa Real Inference Verification Report`,
     ``,
     `- Generated: ${startedAt}`,
     `- Completed: ${new Date().toISOString()}`,
-    `- Hosts: OmniRoute \`${OMNI}\`, FreeLLMAPI \`${FREE}\`, AFAQ \`${AFAQ}\``,
+    `- Hosts: OmniRoute \`${OMNI}\`, FreeLLMAPI \`${FREE}\`, Mabdaa \`${Mabdaa}\``,
     ``,
     `| Component | Status | Evidence |`,
     `|---|---|---|`,
@@ -397,7 +397,7 @@ async function main() {
   const criticalFail = rows.some(
     (r) =>
       r.status === "failed" &&
-      /AFAQ API real inference|OmniRoute real inference|FreeLLMAPI real inference|AFAQ Chat real|AFAQ model registry/.test(
+      /Mabdaa API real inference|OmniRoute real inference|FreeLLMAPI real inference|Mabdaa Chat real|Mabdaa model registry/.test(
         r.component,
       ),
   );

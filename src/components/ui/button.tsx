@@ -4,20 +4,20 @@ import { cva, type VariantProps } from "class-variance-authority";
 import { cn } from "@/lib/utils";
 
 const buttonVariants = cva(
-  "inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-[10px] text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--afaq-accent)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--afaq-bg)] disabled:pointer-events-none disabled:opacity-50",
+  "inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-[10px] text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--mabdaa-accent)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--mabdaa-bg)] disabled:pointer-events-none disabled:opacity-50",
   {
     variants: {
       variant: {
         default:
-          "bg-[var(--afaq-accent)] text-white hover:bg-[var(--afaq-accent-hover)]",
+          "bg-[var(--mabdaa-accent)] text-white hover:bg-[var(--mabdaa-accent-hover)]",
         secondary:
-          "bg-[var(--afaq-bg-muted)] text-[var(--afaq-text)] hover:bg-[var(--afaq-border)]",
+          "bg-[var(--mabdaa-bg-muted)] text-[var(--mabdaa-text)] hover:bg-[var(--mabdaa-border)]",
         outline:
-          "border border-[var(--afaq-border)] bg-transparent hover:bg-[var(--afaq-bg-muted)]",
-        ghost: "hover:bg-[var(--afaq-bg-muted)]",
+          "border border-[var(--mabdaa-border)] bg-transparent hover:bg-[var(--mabdaa-bg-muted)]",
+        ghost: "hover:bg-[var(--mabdaa-bg-muted)]",
         danger:
-          "bg-[var(--afaq-danger)] text-white hover:opacity-90",
-        link: "text-[var(--afaq-accent)] underline-offset-4 hover:underline",
+          "bg-[var(--mabdaa-danger)] text-white hover:opacity-90",
+        link: "text-[var(--mabdaa-accent)] underline-offset-4 hover:underline",
       },
       size: {
         default: "h-10 px-4 py-2",

@@ -33,7 +33,7 @@ export function getAdapters(opts?: {
     list.push(createTestAdapter());
   } else if (allowTest && hasReal && env.GATEWAY_ENABLE_TEST_ADAPTER) {
     // Dev with real backends: still register test, but after real adapters
-    // and only for explicit afaq/test/* model selection (see models.ts).
+    // and only for explicit mabdaa/test/* model selection (see models.ts).
     list.push(createTestAdapter());
   }
 

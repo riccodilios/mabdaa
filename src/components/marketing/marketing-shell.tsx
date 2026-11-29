@@ -22,7 +22,7 @@ export function MarketingShell({
             {title}
           </h1>
           {description ? (
-            <p className="mt-3 max-w-2xl text-[var(--afaq-text-muted)]">
+            <p className="mt-3 max-w-2xl text-[var(--mabdaa-text-muted)]">
               {description}
             </p>
           ) : null}

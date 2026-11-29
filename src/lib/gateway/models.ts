@@ -40,7 +40,7 @@ let lastSyncAt: Date | null = null;
 
 function toCanonicalId(backend: BackendType, upstreamId: string): string {
   const safe = upstreamId.replace(/\s+/g, "-").toLowerCase();
-  return `afaq/${backend}/${safe}`;
+  return `mabdaa/${backend}/${safe}`;
 }
 
 function mapDiscovered(
@@ -264,8 +264,8 @@ export async function resolveModel(
     return exact;
   }
 
-  // afaq/auto — prefer real OmniRoute, then FreeLLMAPI; never silent test fallback
-  if (canonicalOrUpstream === "afaq/auto" || canonicalOrUpstream === "auto") {
+  // mabdaa/auto — prefer real OmniRoute, then FreeLLMAPI; never silent test fallback
+  if (canonicalOrUpstream === "mabdaa/auto" || canonicalOrUpstream === "auto") {
     const real = all.filter(
       (m) =>
         m.capabilities.text &&
@@ -338,11 +338,11 @@ export function toOpenAIModelObject(m: CanonicalModel) {
     id: m.canonicalId,
     object: "model" as const,
     created: Math.floor(Date.now() / 1000),
-    owned_by: "afaq",
+    owned_by: "mabdaa",
     permission: [],
     root: m.canonicalId,
     parent: null,
-    afaq: {
+    mabdaa: {
       display_name: m.displayName,
       provider: m.provider,
       upstream_model_id: m.upstreamModelId,

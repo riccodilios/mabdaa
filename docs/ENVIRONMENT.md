@@ -17,6 +17,6 @@ NEXT_PUBLIC_APP_URL=http://localhost:3000
 | `DATABASE_URL` | Persistence, API keys, quotas |
 | `OMNIROUTE_BASE_URL` + `OMNIROUTE_API_KEY` | Primary inference |
 | `FREELLMAPI_BASE_URL` + `FREELLMAPI_API_KEY` | Secondary inference |
-| `AFAQ_SUPER_ADMIN_CLERK_IDS` | Bootstrap super admins |
+| `MABDAA_SUPER_ADMIN_CLERK_IDS` | Bootstrap super admins |
 
 Startup warnings are available via `GET /api/health`.

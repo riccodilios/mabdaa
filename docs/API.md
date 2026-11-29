@@ -1,8 +1,8 @@
-# AFAQ Public API
+# Mabdaa Public API
 
-Base URL: `{NEXT_PUBLIC_AFAQ_API_URL}` (default `http://localhost:3000/v1`)
+Base URL: `{NEXT_PUBLIC_MABDAA_API_URL}` (default `http://localhost:3000/v1`)
 
-Auth: `Authorization: Bearer afaq_<prefix>_<secret>`
+Auth: `Authorization: Bearer mabdaa_<prefix>_<secret>`
 
 ## Endpoints
 
@@ -12,7 +12,7 @@ OpenAI-compatible chat completions. Supports `stream: true` (SSE).
 
 ### GET /v1/models
 
-Returns enabled models for the authenticated customer (canonical AFAQ IDs).
+Returns enabled models for the authenticated customer (canonical Mabdaa IDs).
 
 ### GET /v1/usage
 
@@ -36,7 +36,7 @@ Normalized OpenAI-style:
 import OpenAI from "openai";
 
 const client = new OpenAI({
-  apiKey: process.env.AFAQ_API_KEY,
-  baseURL: process.env.NEXT_PUBLIC_AFAQ_API_URL,
+  apiKey: process.env.MABDAA_API_KEY,
+  baseURL: process.env.NEXT_PUBLIC_MABDAA_API_URL,
 });
 ```

@@ -13,11 +13,11 @@ export default function SignInPage() {
         >
           {brand.name} Sign in
         </h1>
-        <p className="max-w-md text-center text-sm text-[var(--afaq-text-muted)]">
+        <p className="max-w-md text-center text-sm text-[var(--mabdaa-text-muted)]">
           Clerk is not configured. Add NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY and
           CLERK_SECRET_KEY to enable authentication.
         </p>
-        <Link href="/app" className="text-[var(--afaq-accent)]">
+        <Link href="/app" className="text-[var(--mabdaa-accent)]">
           Continue to workspace (dev)
         </Link>
       </div>

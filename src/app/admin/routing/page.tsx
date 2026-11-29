@@ -13,7 +13,7 @@ export default async function AdminRoutingPage() {
       <h1 className="text-2xl font-semibold" style={{ fontFamily: "var(--font-display)" }}>
         Routing
       </h1>
-      <p className="mt-2 text-sm text-[var(--afaq-text-muted)]">
+      <p className="mt-2 text-sm text-[var(--mabdaa-text-muted)]">
         Default priority: OmniRoute → FreeLLMAPI → Test (dev). Fallback never
         silently substitutes a different model.
       </p>
@@ -25,7 +25,7 @@ export default async function AdminRoutingPage() {
         ))}
       </ol>
       <h2 className="mt-8 text-lg font-medium">Circuit breakers</h2>
-      <pre className="mt-3 overflow-x-auto rounded-lg border border-[var(--afaq-border)] bg-[var(--afaq-bg-elevated)] p-3 text-xs">
+      <pre className="mt-3 overflow-x-auto rounded-lg border border-[var(--mabdaa-border)] bg-[var(--mabdaa-bg-elevated)] p-3 text-xs">
         {JSON.stringify(circuits, null, 2)}
       </pre>
     </div>

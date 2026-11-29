@@ -14,7 +14,7 @@ import type { InferenceAdapter } from "../types";
  *
  * IMPORTANT: FreeLLMAPI README disclaimer — personal experimentation / learning.
  * Operators must comply with each upstream free-tier provider's terms.
- * AFAQ uses FreeLLMAPI as an *internal* routing backend only.
+ * Mabdaa uses FreeLLMAPI as an *internal* routing backend only.
  */
 export function createFreeLLMAPIAdapter(): InferenceAdapter | null {
   const env = getEnv();

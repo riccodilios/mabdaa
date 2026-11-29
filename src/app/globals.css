@@ -1,49 +1,49 @@
 @import "tailwindcss";
 
 :root {
-  --afaq-bg: #0b0d12;
-  --afaq-bg-elevated: #12151c;
-  --afaq-bg-muted: #1a1e28;
-  --afaq-border: #2a3040;
-  --afaq-border-subtle: #1e2430;
-  --afaq-text: #f2f4f8;
-  --afaq-text-muted: #9aa3b5;
-  --afaq-accent: #4f6bed;
-  --afaq-accent-hover: #6b82f0;
-  --afaq-accent-muted: #3a4fb8;
-  --afaq-danger: #e5484d;
-  --afaq-success: #30a46c;
-  --afaq-radius: 10px;
-  --afaq-radius-lg: 16px;
-  --background: var(--afaq-bg);
-  --foreground: var(--afaq-text);
+  --mabdaa-bg: #0b0d12;
+  --mabdaa-bg-elevated: #12151c;
+  --mabdaa-bg-muted: #1a1e28;
+  --mabdaa-border: #2a3040;
+  --mabdaa-border-subtle: #1e2430;
+  --mabdaa-text: #f2f4f8;
+  --mabdaa-text-muted: #9aa3b5;
+  --mabdaa-accent: #4f6bed;
+  --mabdaa-accent-hover: #6b82f0;
+  --mabdaa-accent-muted: #3a4fb8;
+  --mabdaa-danger: #e5484d;
+  --mabdaa-success: #30a46c;
+  --mabdaa-radius: 10px;
+  --mabdaa-radius-lg: 16px;
+  --background: var(--mabdaa-bg);
+  --foreground: var(--mabdaa-text);
 }
 
 .light {
-  --afaq-bg: #f7f8fb;
-  --afaq-bg-elevated: #ffffff;
-  --afaq-bg-muted: #eef1f6;
-  --afaq-border: #d8dee9;
-  --afaq-border-subtle: #e6ebf2;
-  --afaq-text: #0f1420;
-  --afaq-text-muted: #5b6578;
-  --afaq-accent: #3d56d9;
-  --afaq-accent-hover: #2f45c4;
-  --afaq-accent-muted: #3146b0;
-  --background: var(--afaq-bg);
-  --foreground: var(--afaq-text);
+  --mabdaa-bg: #f7f8fb;
+  --mabdaa-bg-elevated: #ffffff;
+  --mabdaa-bg-muted: #eef1f6;
+  --mabdaa-border: #d8dee9;
+  --mabdaa-border-subtle: #e6ebf2;
+  --mabdaa-text: #0f1420;
+  --mabdaa-text-muted: #5b6578;
+  --mabdaa-accent: #3d56d9;
+  --mabdaa-accent-hover: #2f45c4;
+  --mabdaa-accent-muted: #3146b0;
+  --background: var(--mabdaa-bg);
+  --foreground: var(--mabdaa-text);
 }
 
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  --color-afaq-bg: var(--afaq-bg);
-  --color-afaq-elevated: var(--afaq-bg-elevated);
-  --color-afaq-muted: var(--afaq-bg-muted);
-  --color-afaq-border: var(--afaq-border);
-  --color-afaq-text: var(--afaq-text);
-  --color-afaq-text-muted: var(--afaq-text-muted);
-  --color-afaq-accent: var(--afaq-accent);
+  --color-mabdaa-bg: var(--mabdaa-bg);
+  --color-mabdaa-elevated: var(--mabdaa-bg-elevated);
+  --color-mabdaa-muted: var(--mabdaa-bg-muted);
+  --color-mabdaa-border: var(--mabdaa-border);
+  --color-mabdaa-text: var(--mabdaa-text);
+  --color-mabdaa-text-muted: var(--mabdaa-text-muted);
+  --color-mabdaa-accent: var(--mabdaa-accent);
   --font-sans: var(--font-sans);
   --font-display: var(--font-display);
   --font-mono: var(--font-mono);
@@ -51,7 +51,7 @@
 }
 
 * {
-  border-color: var(--afaq-border-subtle);
+  border-color: var(--mabdaa-border-subtle);
 }
 
 html {
@@ -64,43 +64,43 @@ html.light {
 }
 
 body {
-  background: var(--afaq-bg);
-  color: var(--afaq-text);
+  background: var(--mabdaa-bg);
+  color: var(--mabdaa-text);
   font-family: var(--font-sans), system-ui, sans-serif;
   min-height: 100vh;
 }
 
 ::selection {
-  background: color-mix(in oklab, var(--afaq-accent) 40%, transparent);
+  background: color-mix(in oklab, var(--mabdaa-accent) 40%, transparent);
 }
 
-.afaq-grid-bg {
+.mabdaa-grid-bg {
   background-image:
     radial-gradient(
       ellipse 80% 50% at 50% -20%,
-      color-mix(in oklab, var(--afaq-accent) 18%, transparent),
+      color-mix(in oklab, var(--mabdaa-accent) 18%, transparent),
       transparent
     ),
-    linear-gradient(to bottom, transparent, var(--afaq-bg)),
+    linear-gradient(to bottom, transparent, var(--mabdaa-bg)),
     repeating-linear-gradient(
       0deg,
       transparent,
       transparent 47px,
-      color-mix(in oklab, var(--afaq-border) 35%, transparent) 48px
+      color-mix(in oklab, var(--mabdaa-border) 35%, transparent) 48px
     ),
     repeating-linear-gradient(
       90deg,
       transparent,
       transparent 47px,
-      color-mix(in oklab, var(--afaq-border) 35%, transparent) 48px
+      color-mix(in oklab, var(--mabdaa-border) 35%, transparent) 48px
     );
 }
 
-.afaq-noise {
+.mabdaa-noise {
   position: relative;
 }
 
-.afaq-noise::before {
+.mabdaa-noise::before {
   content: "";
   pointer-events: none;
   position: absolute;
@@ -109,7 +109,7 @@ body {
   background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
 }
 
-@keyframes afaq-fade-up {
+@keyframes mabdaa-fade-up {
   from {
     opacity: 0;
     transform: translateY(12px);
@@ -120,7 +120,7 @@ body {
   }
 }
 
-@keyframes afaq-pulse-soft {
+@keyframes mabdaa-pulse-soft {
   0%,
   100% {
     opacity: 0.45;
@@ -130,52 +130,52 @@ body {
   }
 }
 
-.animate-afaq-fade-up {
-  animation: afaq-fade-up 0.6s ease-out both;
+.animate-mabdaa-fade-up {
+  animation: mabdaa-fade-up 0.6s ease-out both;
 }
 
-.animate-afaq-fade-up-delay {
-  animation: afaq-fade-up 0.7s ease-out 0.12s both;
+.animate-mabdaa-fade-up-delay {
+  animation: mabdaa-fade-up 0.7s ease-out 0.12s both;
 }
 
-.animate-afaq-fade-up-delay-2 {
-  animation: afaq-fade-up 0.7s ease-out 0.24s both;
+.animate-mabdaa-fade-up-delay-2 {
+  animation: mabdaa-fade-up 0.7s ease-out 0.24s both;
 }
 
-.prose-afaq {
+.prose-mabdaa {
   line-height: 1.7;
-  color: var(--afaq-text);
+  color: var(--mabdaa-text);
 }
 
-.prose-afaq pre {
-  background: var(--afaq-bg-muted);
-  border: 1px solid var(--afaq-border);
-  border-radius: var(--afaq-radius);
+.prose-mabdaa pre {
+  background: var(--mabdaa-bg-muted);
+  border: 1px solid var(--mabdaa-border);
+  border-radius: var(--mabdaa-radius);
   padding: 1rem;
   overflow-x: auto;
   font-family: var(--font-mono), ui-monospace, monospace;
   font-size: 0.875rem;
 }
 
-.prose-afaq code {
+.prose-mabdaa code {
   font-family: var(--font-mono), ui-monospace, monospace;
   font-size: 0.875em;
 }
 
-.prose-afaq :not(pre) > code {
-  background: var(--afaq-bg-muted);
+.prose-mabdaa :not(pre) > code {
+  background: var(--mabdaa-bg-muted);
   padding: 0.15em 0.4em;
   border-radius: 4px;
 }
 
-.prose-afaq table {
+.prose-mabdaa table {
   width: 100%;
   border-collapse: collapse;
 }
 
-.prose-afaq th,
-.prose-afaq td {
-  border: 1px solid var(--afaq-border);
+.prose-mabdaa th,
+.prose-mabdaa td {
+  border: 1px solid var(--mabdaa-border);
   padding: 0.5rem 0.75rem;
   text-align: left;
 }

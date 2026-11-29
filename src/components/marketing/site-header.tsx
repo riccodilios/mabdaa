@@ -12,17 +12,17 @@ const links = [
 
 export function SiteHeader() {
   return (
-    <header className="sticky top-0 z-40 border-b border-[var(--afaq-border-subtle)] bg-[color-mix(in_oklab,var(--afaq-bg)_85%,transparent)] backdrop-blur-md">
+    <header className="sticky top-0 z-40 border-b border-[var(--mabdaa-border-subtle)] bg-[color-mix(in_oklab,var(--mabdaa-bg)_85%,transparent)] backdrop-blur-md">
       <div className="mx-auto flex h-16 max-w-6xl items-center justify-between px-4 sm:px-6">
         <Link href="/" className="flex items-baseline gap-2">
           <span
-            className="font-[family-name:var(--font-display)] text-xl tracking-tight text-[var(--afaq-text)]"
+            className="font-[family-name:var(--font-display)] text-xl tracking-tight text-[var(--mabdaa-text)]"
             style={{ fontFamily: "var(--font-display)" }}
           >
             {brand.name}
           </span>
           <span
-            className="text-lg text-[var(--afaq-text-muted)]"
+            className="text-lg text-[var(--mabdaa-text-muted)]"
             style={{ fontFamily: "var(--font-arabic)" }}
             lang="ar"
             dir="rtl"
@@ -35,7 +35,7 @@ export function SiteHeader() {
             <Link
               key={l.href}
               href={l.href}
-              className="text-sm text-[var(--afaq-text-muted)] transition-colors hover:text-[var(--afaq-text)]"
+              className="text-sm text-[var(--mabdaa-text-muted)] transition-colors hover:text-[var(--mabdaa-text)]"
             >
               {l.label}
             </Link>

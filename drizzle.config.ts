@@ -12,7 +12,7 @@ if (existsSync(".env.local")) {
 const url =
   process.env.DATABASE_URL_UNPOOLED ||
   process.env.DATABASE_URL ||
-  "postgresql://localhost:5432/afaq";
+  "postgresql://localhost:5432/mabdaa";
 
 export default defineConfig({
   schema: "./src/lib/db/schema.ts",
