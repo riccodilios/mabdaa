@@ -15,6 +15,8 @@ type CompatibleAdapterOptions = {
   baseUrl: string;
   apiKey: string;
   defaultTimeoutMs?: number;
+  /** Optional query string for model discovery (e.g. FreeLLMAPI ready-only). */
+  modelsQuery?: string;
   /** Extra headers returned by some backends (e.g. FreeLLMAPI X-Routed-Via). */
   extractProvider?: (headers: Headers) => string | undefined;
   extractActualModel?: (
@@ -34,6 +36,7 @@ export class OpenAICompatibleAdapter implements InferenceAdapter {
   private baseUrl: string;
   private apiKey: string;
   private defaultTimeoutMs: number;
+  private modelsQuery?: string;
   private extractProvider?: (headers: Headers) => string | undefined;
   private extractActualModel: (
     body: Record<string, unknown>,
@@ -47,6 +50,7 @@ export class OpenAICompatibleAdapter implements InferenceAdapter {
     this.baseUrl = opts.baseUrl.replace(/\/$/, "");
     this.apiKey = opts.apiKey;
     this.defaultTimeoutMs = opts.defaultTimeoutMs ?? 120_000;
+    this.modelsQuery = opts.modelsQuery;
     this.extractProvider = opts.extractProvider;
     this.extractActualModel =
       opts.extractActualModel ??
@@ -97,55 +101,61 @@ export class OpenAICompatibleAdapter implements InferenceAdapter {
   }
 
   async listModels(): Promise<DiscoveredModel[]> {
-    const res = await this.fetchJson(`${this.baseUrl}/models`, {
+    const modelsPath = this.modelsQuery
+      ? `${this.baseUrl}/models?${this.modelsQuery.replace(/^\?/, "")}`
+      : `${this.baseUrl}/models`;
+    const res = await this.fetchJson(modelsPath, {
       method: "GET",
     });
     const data = (res as { data?: unknown[] }).data;
     if (!Array.isArray(data)) return [];
 
-    return data.map((raw) => {
-      const item = raw as Record<string, unknown>;
-      const id = String(item.id ?? "");
-      const ownedBy = String(item.owned_by ?? item.provider ?? "unknown");
-      const context =
-        typeof item.context_length === "number"
-          ? item.context_length
-          : typeof item.context_window === "number"
-            ? item.context_window
-            : undefined;
+    return data
+      .map((raw) => {
+        const item = raw as Record<string, unknown>;
+        const id = String(item.id ?? "");
+        const ownedBy = String(item.owned_by ?? item.provider ?? "unknown");
+        const context =
+          typeof item.context_length === "number"
+            ? item.context_length
+            : typeof item.context_window === "number"
+              ? item.context_window
+              : undefined;
 
-      const caps = (item.capabilities ?? {}) as Record<string, unknown>;
-      const executionStatus = item.execution_status as string | undefined;
-
-      return {
-        upstreamId: id,
-        displayName: String(item.name ?? id),
-        provider: ownedBy,
-        capabilities: {
-          text: true,
-          streaming: true,
-          vision: Boolean(caps.vision ?? item.supports_vision),
-          toolCalling: Boolean(
-            caps.tool_calling ?? caps.tools ?? item.supports_tools,
-          ),
-          fileInput: Boolean(caps.attachment ?? caps.file_input),
-          webSearch: Boolean(caps.web_search),
-          imageGeneration: false,
-          audioInput: false,
-          audioOutput: false,
-          embeddings: id.includes("embed"),
-        },
-        contextLimit: context,
-        available:
+        const caps = (item.capabilities ?? {}) as Record<string, unknown>;
+        const executionStatus = item.execution_status as string | undefined;
+        const available =
           executionStatus === undefined ||
           executionStatus === "ready" ||
-          item.available === true,
-        metadata: {
-          execution_status: executionStatus,
-          raw_owned_by: ownedBy,
-        },
-      };
-    });
+          item.available === true;
+
+        return {
+          upstreamId: id,
+          displayName: String(item.name ?? id),
+          provider: ownedBy,
+          capabilities: {
+            text: true,
+            streaming: true,
+            vision: Boolean(caps.vision ?? item.supports_vision),
+            toolCalling: Boolean(
+              caps.tool_calling ?? caps.tools ?? item.supports_tools,
+            ),
+            fileInput: Boolean(caps.attachment ?? caps.file_input),
+            webSearch: Boolean(caps.web_search),
+            imageGeneration: false,
+            audioInput: false,
+            audioOutput: false,
+            embeddings: id.includes("embed"),
+          },
+          contextLimit: context,
+          available,
+          metadata: {
+            execution_status: executionStatus,
+            raw_owned_by: ownedBy,
+          },
+        };
+      })
+      .filter((m) => m.available && Boolean(m.upstreamId));
   }
 
   async chatCompletion(

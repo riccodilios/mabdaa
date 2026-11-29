@@ -26,6 +26,8 @@ export function createFreeLLMAPIAdapter(): InferenceAdapter | null {
     baseUrl: env.FREELLMAPI_BASE_URL,
     apiKey: env.FREELLMAPI_API_KEY,
     defaultTimeoutMs: env.GATEWAY_DEFAULT_TIMEOUT_MS,
+    // Only advertise models FreeLLMAPI marks ready — excludes needsKey/exhausted.
+    modelsQuery: "execution_status=ready",
     extractProvider: (headers) =>
       headers.get("x-routed-via") ?? headers.get("x-provider") ?? undefined,
     extractActualModel: (body, headers, requested) =>
