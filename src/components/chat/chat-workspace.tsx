@@ -155,7 +155,9 @@ export function ChatWorkspace({
                     streaming: false,
                     content:
                       m.content ||
-                      "Sorry — the request failed. Check backends and quotas.",
+                      (e instanceof Error
+                        ? e.message
+                        : "Sorry — the request failed. Check backends and quotas."),
                   }
                 : m,
             ),

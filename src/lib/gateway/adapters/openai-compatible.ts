@@ -81,10 +81,16 @@ export class OpenAICompatibleAdapter implements InferenceAdapter {
       }
       return { healthy: true, latencyMs, checkedAt: new Date() };
     } catch (e) {
+      const raw = e instanceof Error ? e.message : "health check failed";
+      const local =
+        /localhost|127\.0\.0\.1/i.test(this.baseUrl) &&
+        /fetch failed|ECONNREFUSED|ENOTFOUND|network/i.test(raw);
       return {
         healthy: false,
         latencyMs: Date.now() - started,
-        message: e instanceof Error ? e.message : "health check failed",
+        message: local
+          ? `${raw} — ${this.name} base URL is local (${this.baseUrl}); Netlify cannot reach it. Set a public HTTPS URL.`
+          : raw,
         checkedAt: new Date(),
       };
     }
@@ -188,12 +194,7 @@ export class OpenAICompatibleAdapter implements InferenceAdapter {
       if (e instanceof Error && e.name === "AbortError") {
         throw new GatewayError("Request timed out", 504, "timeout", true);
       }
-      throw new GatewayError(
-        e instanceof Error ? e.message : "Upstream request failed",
-        502,
-        "unavailable",
-        true,
-      );
+      throw this.toUpstreamConnectError(e);
     } finally {
       clearTimeout(timer);
       options?.signal?.removeEventListener("abort", onAbort);
@@ -258,16 +259,21 @@ export class OpenAICompatibleAdapter implements InferenceAdapter {
       if (e instanceof Error && e.name === "AbortError") {
         throw new GatewayError("Stream timed out", 504, "timeout", true);
       }
-      throw new GatewayError(
-        e instanceof Error ? e.message : "Stream failed",
-        502,
-        "unavailable",
-        true,
-      );
+      throw this.toUpstreamConnectError(e);
     } finally {
       clearTimeout(timer);
       options?.signal?.removeEventListener("abort", onAbort);
     }
+  }
+
+  private toUpstreamConnectError(e: unknown): GatewayError {
+    const raw = e instanceof Error ? e.message : "Upstream request failed";
+    const local = /localhost|127\.0\.0\.1/i.test(this.baseUrl);
+    const message =
+      local && /fetch failed|ECONNREFUSED|ENOTFOUND|network/i.test(raw)
+        ? `${this.name} is unreachable from this host (${this.baseUrl}). On Netlify, set OMNIROUTE_BASE_URL / FREELLMAPI_BASE_URL to a public HTTPS URL — localhost cannot work.`
+        : raw;
+    return new GatewayError(message, 502, "unavailable", true);
   }
 
   private async fetchJson(

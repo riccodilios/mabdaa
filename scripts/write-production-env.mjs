@@ -48,8 +48,8 @@ for (const [from, to] of Object.entries(rename)) {
 
 // Never set NODE_ENV here — Netlify/npm skip devDependencies when NODE_ENV=production at install.
 delete prod.NODE_ENV;
-prod.NEXT_PUBLIC_APP_URL = "https://madbaa.netlify.app";
-prod.NEXT_PUBLIC_MABDAA_API_URL = "https://madbaa.netlify.app/v1";
+prod.NEXT_PUBLIC_APP_URL = "https://mabdaa.netlify.app";
+prod.NEXT_PUBLIC_MABDAA_API_URL = "https://mabdaa.netlify.app/v1";
 prod.NEXT_PUBLIC_CLERK_SIGN_IN_URL = "/sign-in";
 prod.NEXT_PUBLIC_CLERK_SIGN_UP_URL = "/sign-up";
 prod.NEXT_PUBLIC_CLERK_AFTER_SIGN_IN_URL = "/app";
@@ -100,8 +100,9 @@ const order = [
 
 const lines = [
   "# Mabdaa — Netlify production env (Site settings → Environment variables → Import)",
-  "# Site URL: https://madbaa.netlify.app",
-  "# OMNIROUTE_BASE_URL / FREELLMAPI_BASE_URL must be publicly reachable from Netlify (not localhost).",
+  "# Site URL: https://mabdaa.netlify.app",
+  "# OMNIROUTE_BASE_URL / FREELLMAPI_BASE_URL MUST be public HTTPS URLs Netlify can reach.",
+  "# localhost / 127.0.0.1 will fail with \"fetch failed\" on every chat request.",
   "# Do NOT set NODE_ENV. Do NOT mark BASE_URL / NEXT_PUBLIC_* / limits as secrets (scanner false positives).",
   "",
 ];
