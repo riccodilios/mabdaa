@@ -24,14 +24,19 @@ const envSchema = z.object({
   NEON_BRANCH_ID: z.string().optional(),
   NEON_FUNCTION_HOST_SUFFIX: z.string().optional(),
 
-  // Inference backends (internal — never exposed to clients)
+  // Production inference (Groq free tier — server-side only)
+  GROQ_API_KEY: z.string().optional(),
+  /** Optional override; default https://api.groq.com/openai/v1 */
+  GROQ_BASE_URL: z.string().url().optional(),
+
+  // Local/dev routers only — ignored in production adapter registration
   OMNIROUTE_BASE_URL: z.string().url().optional(),
   OMNIROUTE_API_KEY: z.string().optional(),
   FREELLMAPI_BASE_URL: z.string().url().optional(),
   FREELLMAPI_API_KEY: z.string().optional(),
 
-  // Gateway
-  GATEWAY_DEFAULT_TIMEOUT_MS: z.coerce.number().default(120_000),
+  // Gateway — Netlify Functions hard-cap ~60s; stay under it
+  GATEWAY_DEFAULT_TIMEOUT_MS: z.coerce.number().default(55_000),
   GATEWAY_ENABLE_TEST_ADAPTER: z
     .enum(["true", "false"])
     .default("false")
@@ -41,19 +46,22 @@ const envSchema = z.object({
   FILE_STORAGE_DIR: z.string().default("./uploads"),
   FILE_MAX_SIZE_BYTES: z.coerce.number().default(10 * 1024 * 1024),
 
-  // Quotas (defaults for free plan)
-  DEFAULT_DAILY_TOKEN_LIMIT: z.coerce.number().default(100_000),
-  DEFAULT_MONTHLY_TOKEN_LIMIT: z.coerce.number().default(1_000_000),
-  DEFAULT_DAILY_REQUEST_LIMIT: z.coerce.number().default(100),
-  DEFAULT_MONTHLY_REQUEST_LIMIT: z.coerce.number().default(2_000),
-  DEFAULT_RATE_LIMIT_RPM: z.coerce.number().default(20),
+  // Quotas (defaults sized for Netlify Free credits + Groq free RPD)
+  DEFAULT_DAILY_TOKEN_LIMIT: z.coerce.number().default(50_000),
+  DEFAULT_MONTHLY_TOKEN_LIMIT: z.coerce.number().default(500_000),
+  DEFAULT_DAILY_REQUEST_LIMIT: z.coerce.number().default(50),
+  DEFAULT_MONTHLY_REQUEST_LIMIT: z.coerce.number().default(1_000),
+  DEFAULT_RATE_LIMIT_RPM: z.coerce.number().default(10),
+
+  // Platform-wide fail-closed caps (Neon-backed)
+  MABDAA_GLOBAL_DAILY_REQUEST_LIMIT: z.coerce.number().default(2_000),
+  MABDAA_GLOBAL_DAILY_TOKEN_LIMIT: z.coerce.number().default(500_000),
 
   // Admin bootstrap (comma-separated Clerk user IDs)
   MABDAA_SUPER_ADMIN_CLERK_IDS: z.string().optional(),
 
   /**
-   * Development-only Mabdaa API bearer token for local OpenAI-compatible testing
-   * when DATABASE_URL / Clerk session are unavailable. Never use in production.
+   * Development-only Mabdaa API bearer token. Ignored when NODE_ENV=production.
    * Example: MABDAA_DEV_API_KEY=mabdaa_dev_local_only
    */
   MABDAA_DEV_API_KEY: z.string().optional(),
@@ -76,6 +84,11 @@ export function getEnv(): Env {
   return cached;
 }
 
+/** Clear cached env (tests / hot reload after env mutation). */
+export function resetEnvCache() {
+  cached = null;
+}
+
 export function isClerkConfigured(): boolean {
   const env = getEnv();
   return Boolean(
@@ -88,15 +101,22 @@ export function isDatabaseConfigured(): boolean {
 }
 
 export function getConfiguredBackends(): {
+  groq: boolean;
   omniroute: boolean;
   freellmapi: boolean;
   test: boolean;
 } {
   const env = getEnv();
+  const isProd = env.NODE_ENV === "production";
   return {
-    omniroute: Boolean(env.OMNIROUTE_BASE_URL && env.OMNIROUTE_API_KEY),
-    freellmapi: Boolean(env.FREELLMAPI_BASE_URL && env.FREELLMAPI_API_KEY),
-    test: env.GATEWAY_ENABLE_TEST_ADAPTER || env.NODE_ENV === "test",
+    groq: Boolean(env.GROQ_API_KEY),
+    omniroute:
+      !isProd && Boolean(env.OMNIROUTE_BASE_URL && env.OMNIROUTE_API_KEY),
+    freellmapi:
+      !isProd && Boolean(env.FREELLMAPI_BASE_URL && env.FREELLMAPI_API_KEY),
+    test:
+      !isProd &&
+      (env.GATEWAY_ENABLE_TEST_ADAPTER || env.NODE_ENV === "test"),
   };
 }
 
@@ -127,9 +147,19 @@ export function validateStartupConfig(): {
     );
   }
   const backends = getConfiguredBackends();
-  if (!backends.omniroute && !backends.freellmapi && !backends.test) {
+  const env = getEnv();
+  if (env.NODE_ENV === "production" && !backends.groq) {
     warnings.push(
-      "No inference backends configured. Set OMNIROUTE_* and/or FREELLMAPI_* or enable GATEWAY_ENABLE_TEST_ADAPTER for local UI testing.",
+      "GROQ_API_KEY is not set. Production has no authorized inference provider.",
+    );
+  } else if (
+    !backends.groq &&
+    !backends.omniroute &&
+    !backends.freellmapi &&
+    !backends.test
+  ) {
+    warnings.push(
+      "No inference backends configured. Set GROQ_API_KEY (production) or local OMNIROUTE_*/FREELLMAPI_*/GATEWAY_ENABLE_TEST_ADAPTER.",
     );
   }
 

@@ -25,9 +25,10 @@ export default async function AdminProvidersPage() {
         Configuration status only — credential values are never shown.
       </p>
       <ul className="mt-6 space-y-3 text-sm">
-        <li>OmniRoute env configured: {configured.omniroute ? "yes" : "no"}</li>
-        <li>FreeLLMAPI env configured: {configured.freellmapi ? "yes" : "no"}</li>
-        <li>Test adapter: {configured.test ? "yes" : "no"}</li>
+        <li>Groq (production): {configured.groq ? "yes" : "no"}</li>
+        <li>OmniRoute (dev only): {configured.omniroute ? "yes" : "no"}</li>
+        <li>FreeLLMAPI (dev only): {configured.freellmapi ? "yes" : "no"}</li>
+        <li>Test adapter (dev only): {configured.test ? "yes" : "no"}</li>
       </ul>
       <h2 className="mt-8 text-lg font-medium">Live adapter health</h2>
       <ul className="mt-3 space-y-2 text-sm">

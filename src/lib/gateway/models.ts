@@ -264,7 +264,7 @@ export async function resolveModel(
     return exact;
   }
 
-  // mabdaa/auto — prefer real OmniRoute, then FreeLLMAPI; never silent test fallback
+  // mabdaa/auto — prefer Groq (production), then local OmniRoute/FreeLLMAPI; never silent test
   if (canonicalOrUpstream === "mabdaa/auto" || canonicalOrUpstream === "auto") {
     const real = all.filter(
       (m) =>
@@ -274,12 +274,23 @@ export async function resolveModel(
         m.routingBackend !== "test" &&
         !m.simulated,
     );
-    const omni = real.find((m) => m.routingBackend === "omniroute");
-    if (omni) return omni;
-    const free = real.find((m) => m.routingBackend === "freellmapi");
-    if (free) return free;
+    // Prefer chat-capable Groq models; skip whisper/guard-only if tagged via name
+    const groqChat = real.filter(
+      (m) =>
+        m.routingBackend === "groq" &&
+        !/whisper|guard|tts|orpheus/i.test(m.upstreamModelId),
+    );
+    if (groqChat[0]) return groqChat[0];
+    const groqAny = real.find((m) => m.routingBackend === "groq");
+    if (groqAny) return groqAny;
 
-    // Only fall back to test when no real inference is configured
+    if (getEnv().NODE_ENV !== "production") {
+      const omni = real.find((m) => m.routingBackend === "omniroute");
+      if (omni) return omni;
+      const free = real.find((m) => m.routingBackend === "freellmapi");
+      if (free) return free;
+    }
+
     if (!hasRealInferenceConfigured()) {
       const env = getEnv();
       if (env.GATEWAY_ENABLE_TEST_ADAPTER || env.NODE_ENV === "test") {

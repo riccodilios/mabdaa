@@ -33,8 +33,9 @@ export { getUsageForUser, aggregateUsage } from "./usage";
 async function selectAdaptersForModel(
   model: CanonicalModel,
 ): Promise<{ adapters: InferenceAdapter[]; fallbackModel: CanonicalModel | null }> {
-  // Prefer OmniRoute whenever the requested mapping is OmniRoute, or when an
-  // alternate OmniRoute mapping exists for the same upstream model ID.
+  // Prefer the model's mapped backend. Eligible failover only for the same
+  // portable upstream ID on another real backend (dev multi-backend only).
+  // Production is Groq-only — no paid fallback, no Test substitution.
   const primary = getAdapter(model.routingBackend);
   const ordered: InferenceAdapter[] = [];
   let fallbackModel: CanonicalModel | null = null;
@@ -43,8 +44,6 @@ async function selectAdaptersForModel(
     ordered.push(primary);
   }
 
-  // Eligible failover: only the same upstream model ID on another real backend.
-  // Never silent Test fallback. Never substitute a different model family.
   const alt = await findAlternateBackendMapping(model);
   if (alt) {
     const altAdapter = getAdapter(alt.routingBackend);
@@ -54,10 +53,9 @@ async function selectAdaptersForModel(
       !isCircuitOpen(altAdapter.type) &&
       !ordered.some((o) => o.type === altAdapter.type)
     ) {
-      // Prefer OmniRoute as first hop when the alternate is OmniRoute
-      if (alt.routingBackend === "omniroute") {
+      if (alt.routingBackend === "groq") {
         ordered.unshift(altAdapter);
-        fallbackModel = model; // primary was non-omni; keep original for second try
+        fallbackModel = model;
       } else {
         ordered.push(altAdapter);
         fallbackModel = alt;
@@ -209,7 +207,7 @@ export async function gatewayChatCompletion(params: {
 
   const meta: GatewayResultMeta = {
     requestId,
-    backend: (adapters[0]?.type ?? "omniroute") as BackendType,
+    backend: (adapters[0]?.type ?? "groq") as BackendType,
     requestedModel: model.canonicalId,
     actualModel: model.canonicalId,
     durationMs: Date.now() - started,

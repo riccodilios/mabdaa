@@ -1,39 +1,44 @@
 import { getEnv } from "@/lib/env";
 import type { InferenceAdapter, BackendType } from "../types";
+import { createGroqAdapter } from "./groq";
 import { createOmniRouteAdapter } from "./omniroute";
 import { createFreeLLMAPIAdapter } from "./freellmapi";
 import { createTestAdapter } from "./test";
 
 /**
- * Default priority: OmniRoute (1) → FreeLLMAPI (2).
- * Test adapter is opt-in via GATEWAY_ENABLE_TEST_ADAPTER and never
- * silently substitutes for a real backend.
+ * Production: Groq only (authorized free-tier Customer Application use).
+ * Non-production: Groq (if keyed) → OmniRoute → FreeLLMAPI → optional Test.
+ * Test never silently substitutes for a real backend in production.
  */
 export function getAdapters(opts?: {
   includeTest?: boolean;
 }): InferenceAdapter[] {
   const env = getEnv();
   const list: InferenceAdapter[] = [];
+  const isProd = env.NODE_ENV === "production";
 
-  const omni = createOmniRouteAdapter();
-  if (omni) list.push(omni);
+  const groq = createGroqAdapter();
+  if (groq) list.push(groq);
 
-  const free = createFreeLLMAPIAdapter();
-  if (free) list.push(free);
+  // Local / staging routers — never registered in production
+  if (!isProd) {
+    const omni = createOmniRouteAdapter();
+    if (omni) list.push(omni);
+
+    const free = createFreeLLMAPIAdapter();
+    if (free) list.push(free);
+  }
 
   const allowTest =
-    opts?.includeTest === true ||
-    env.GATEWAY_ENABLE_TEST_ADAPTER ||
-    env.NODE_ENV === "test";
+    !isProd &&
+    (opts?.includeTest === true ||
+      env.GATEWAY_ENABLE_TEST_ADAPTER ||
+      env.NODE_ENV === "test");
 
-  // Only attach the simulated adapter when explicitly allowed AND
-  // no real backends are configured — or when includeTest is forced for diagnostics.
   const hasReal = list.length > 0;
   if (allowTest && (!hasReal || opts?.includeTest === true || env.NODE_ENV === "test")) {
     list.push(createTestAdapter());
   } else if (allowTest && hasReal && env.GATEWAY_ENABLE_TEST_ADAPTER) {
-    // Dev with real backends: still register test, but after real adapters
-    // and only for explicit mabdaa/test/* model selection (see models.ts).
     list.push(createTestAdapter());
   }
 
@@ -46,9 +51,10 @@ export function getRealAdapters(): InferenceAdapter[] {
 }
 
 export function getAdapter(type: BackendType): InferenceAdapter | null {
-  return getAdapters({ includeTest: type === "test" }).find(
-    (a) => a.type === type,
-  ) ?? null;
+  return (
+    getAdapters({ includeTest: type === "test" }).find((a) => a.type === type) ??
+    null
+  );
 }
 
 export function hasRealInferenceConfigured(): boolean {

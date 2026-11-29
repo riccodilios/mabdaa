@@ -41,6 +41,7 @@ export const messageRoleEnum = pgEnum("message_role", [
 ]);
 
 export const backendTypeEnum = pgEnum("backend_type", [
+  "groq",
   "omniroute",
   "freellmapi",
   "native",
@@ -487,6 +488,19 @@ export const messagesRelations = relations(messages, ({ one }) => ({
     references: [conversations.id],
   }),
 }));
+
+/** Platform-wide daily counters for fail-closed global budgets. */
+export const platformUsage = pgTable(
+  "platform_usage",
+  {
+    dayKey: text("day_key").primaryKey(),
+    requestsUsed: integer("requests_used").notNull().default(0),
+    tokensUsed: integer("tokens_used").notNull().default(0),
+    updatedAt: timestamp("updated_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+);
 
 export const projectsRelations = relations(projects, ({ one, many }) => ({
   user: one(users, {

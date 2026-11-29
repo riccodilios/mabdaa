@@ -32,21 +32,9 @@ function esc(v) {
 const localPath = path.join(root, ".env.local");
 const local = parseEnv(fs.readFileSync(localPath, "utf8"));
 
-const rename = {
-  NEXT_PUBLIC_MABDAA_API_URL: "NEXT_PUBLIC_MABDAA_API_URL",
-  MABDAA_DEV_API_KEY: "MABDAA_DEV_API_KEY",
-  MABDAA_SUPER_ADMIN_CLERK_IDS: "MABDAA_SUPER_ADMIN_CLERK_IDS",
-};
-
 const prod = { ...local };
-for (const [from, to] of Object.entries(rename)) {
-  if (from in prod) {
-    prod[to] = prod[from];
-    delete prod[from];
-  }
-}
 
-// Never set NODE_ENV here — Netlify/npm skip devDependencies when NODE_ENV=production at install.
+// Never set NODE_ENV — Netlify/npm skip devDependencies when set at install.
 delete prod.NODE_ENV;
 prod.NEXT_PUBLIC_APP_URL = "https://mabdaa.netlify.app";
 prod.NEXT_PUBLIC_MABDAA_API_URL = "https://mabdaa.netlify.app/v1";
@@ -57,14 +45,31 @@ prod.NEXT_PUBLIC_CLERK_AFTER_SIGN_UP_URL = "/app";
 prod.NEXT_PUBLIC_CLERK_SIGN_IN_FALLBACK_REDIRECT_URL = "/app";
 prod.NEXT_PUBLIC_CLERK_SIGN_UP_FALLBACK_REDIRECT_URL = "/app";
 prod.GATEWAY_ENABLE_TEST_ADAPTER = "false";
+prod.GATEWAY_DEFAULT_TIMEOUT_MS = "55000";
+prod.DEFAULT_DAILY_TOKEN_LIMIT = prod.DEFAULT_DAILY_TOKEN_LIMIT || "50000";
+prod.DEFAULT_MONTHLY_TOKEN_LIMIT = prod.DEFAULT_MONTHLY_TOKEN_LIMIT || "500000";
+prod.DEFAULT_DAILY_REQUEST_LIMIT = prod.DEFAULT_DAILY_REQUEST_LIMIT || "50";
+prod.DEFAULT_MONTHLY_REQUEST_LIMIT =
+  prod.DEFAULT_MONTHLY_REQUEST_LIMIT || "1000";
+prod.DEFAULT_RATE_LIMIT_RPM = prod.DEFAULT_RATE_LIMIT_RPM || "10";
+prod.MABDAA_GLOBAL_DAILY_REQUEST_LIMIT =
+  prod.MABDAA_GLOBAL_DAILY_REQUEST_LIMIT || "2000";
+prod.MABDAA_GLOBAL_DAILY_TOKEN_LIMIT =
+  prod.MABDAA_GLOBAL_DAILY_TOKEN_LIMIT || "500000";
+
+// Strip local-only / dangerous production values
 delete prod.MABDAA_DEV_API_KEY;
 delete prod.FILE_STORAGE_DIR;
+delete prod.OMNIROUTE_BASE_URL;
+delete prod.OMNIROUTE_API_KEY;
+delete prod.FREELLMAPI_BASE_URL;
+delete prod.FREELLMAPI_API_KEY;
 
-if (!prod.GATEWAY_DEFAULT_TIMEOUT_MS) {
-  prod.GATEWAY_DEFAULT_TIMEOUT_MS = "120000";
-}
 if (!prod.MABDAA_SUPER_ADMIN_CLERK_IDS) {
   prod.MABDAA_SUPER_ADMIN_CLERK_IDS = "";
+}
+if (!prod.GROQ_API_KEY) {
+  prod.GROQ_API_KEY = "";
 }
 
 const order = [
@@ -84,10 +89,7 @@ const order = [
   "NEON_BRANCH",
   "NEON_BRANCH_ID",
   "NEON_FUNCTION_HOST_SUFFIX",
-  "OMNIROUTE_BASE_URL",
-  "OMNIROUTE_API_KEY",
-  "FREELLMAPI_BASE_URL",
-  "FREELLMAPI_API_KEY",
+  "GROQ_API_KEY",
   "GATEWAY_DEFAULT_TIMEOUT_MS",
   "GATEWAY_ENABLE_TEST_ADAPTER",
   "DEFAULT_DAILY_TOKEN_LIMIT",
@@ -95,15 +97,17 @@ const order = [
   "DEFAULT_DAILY_REQUEST_LIMIT",
   "DEFAULT_MONTHLY_REQUEST_LIMIT",
   "DEFAULT_RATE_LIMIT_RPM",
+  "MABDAA_GLOBAL_DAILY_REQUEST_LIMIT",
+  "MABDAA_GLOBAL_DAILY_TOKEN_LIMIT",
   "FILE_MAX_SIZE_BYTES",
 ];
 
 const lines = [
   "# Mabdaa — Netlify production env (Site settings → Environment variables → Import)",
   "# Site URL: https://mabdaa.netlify.app",
-  "# OMNIROUTE_BASE_URL / FREELLMAPI_BASE_URL MUST be public HTTPS URLs Netlify can reach.",
-  "# localhost / 127.0.0.1 will fail with \"fetch failed\" on every chat request.",
-  "# Do NOT set NODE_ENV. Do NOT mark BASE_URL / NEXT_PUBLIC_* / limits as secrets (scanner false positives).",
+  "# Required: GROQ_API_KEY from https://console.groq.com (free tier).",
+  "# Do NOT set OMNIROUTE_*/FREELLMAPI_*/NODE_ENV/MABDAA_DEV_API_KEY on Netlify.",
+  "# Do NOT mark NEXT_PUBLIC_* / limits as secrets (scanner false positives).",
   "",
 ];
 
@@ -115,19 +119,19 @@ for (const k of order) {
 }
 for (const [k, v] of Object.entries(prod)) {
   if (seen.has(k)) continue;
+  if (
+    k.startsWith("OMNIROUTE_") ||
+    k.startsWith("FREELLMAPI_") ||
+    k === "MABDAA_DEV_API_KEY"
+  ) {
+    continue;
+  }
   lines.push(`${k}=${esc(v)}`);
 }
 lines.push("");
 
 fs.writeFileSync(path.join(root, ".env.production"), lines.join("\n"), "utf8");
 
-let localText = fs.readFileSync(localPath, "utf8");
-for (const [from, to] of Object.entries(rename)) {
-  localText = localText.replace(new RegExp(`^${from}=`, "gm"), `${to}=`);
-}
-fs.writeFileSync(localPath, localText, "utf8");
-
 console.log(
-  `Wrote .env.production (${Object.keys(prod).length} keys). Updated .env.local renames.`,
+  `Wrote .env.production (${Object.keys(prod).length} keys). GROQ_API_KEY set: ${Boolean(prod.GROQ_API_KEY)}`,
 );
-console.log(Object.keys(prod).sort().join(", "));

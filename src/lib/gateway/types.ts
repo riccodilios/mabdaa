@@ -1,6 +1,11 @@
 import type { ModelCapabilities } from "@/lib/db/schema";
 
-export type BackendType = "omniroute" | "freellmapi" | "native" | "test";
+export type BackendType =
+  | "groq"
+  | "omniroute"
+  | "freellmapi"
+  | "native"
+  | "test";
 
 export type ChatMessage = {
   role: "system" | "user" | "assistant" | "tool";
