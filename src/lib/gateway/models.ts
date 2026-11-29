@@ -296,11 +296,13 @@ export async function resolveModel(
         m.routingBackend !== "test" &&
         !m.simulated,
     );
-    const omni = real.find((m) => m.routingBackend === "omniroute");
-    if (omni) return omni;
-
+    // Prefer FreeLLMAPI first: Northflank OmniRoute headless currently lacks
+    // Playwright for Cloudflare Playground, so free OmniRoute upstreams often 502.
     const free = real.find((m) => m.routingBackend === "freellmapi");
     if (free) return free;
+
+    const omni = real.find((m) => m.routingBackend === "omniroute");
+    if (omni) return omni;
 
     const otherReal = real.find(
       (m) =>
