@@ -1,0 +1,199 @@
+"use client";
+
+import { useCallback, useEffect, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
+import { Composer } from "./composer";
+import { MessageList, type UiMessage } from "./message-list";
+
+export function ChatWorkspace({
+  conversationId,
+  initialMessages = [],
+  initialModel = "",
+}: {
+  conversationId?: string;
+  initialMessages?: UiMessage[];
+  initialModel?: string;
+}) {
+  const router = useRouter();
+  const [model, setModel] = useState(initialModel);
+  const [messages, setMessages] = useState<UiMessage[]>(initialMessages);
+  const [streaming, setStreaming] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const abortRef = useRef<AbortController | null>(null);
+  const convIdRef = useRef<string | undefined>(conversationId);
+  const bottomRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    bottomRef.current?.scrollIntoView({ behavior: "smooth" });
+  }, [messages]);
+
+  const send = useCallback(
+    async (text: string, regenerate = false) => {
+      setError(null);
+      let nextMessages = messages;
+
+      if (!regenerate) {
+        const userMsg: UiMessage = {
+          id: `u-${Date.now()}`,
+          role: "user",
+          content: text,
+        };
+        nextMessages = [...messages, userMsg];
+        setMessages(nextMessages);
+      } else {
+        // Drop last assistant for regenerate
+        const withoutLastAssistant = [...messages];
+        if (
+          withoutLastAssistant[withoutLastAssistant.length - 1]?.role ===
+          "assistant"
+        ) {
+          withoutLastAssistant.pop();
+        }
+        nextMessages = withoutLastAssistant;
+        setMessages(nextMessages);
+      }
+
+      const assistantId = `a-${Date.now()}`;
+      setMessages((m) => [
+        ...m,
+        { id: assistantId, role: "assistant", content: "", streaming: true },
+      ]);
+      setStreaming(true);
+
+      const controller = new AbortController();
+      abortRef.current = controller;
+
+      try {
+        const res = await fetch("/api/chat", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          signal: controller.signal,
+          body: JSON.stringify({
+            conversationId: convIdRef.current,
+            model: model || "afaq/auto",
+            stream: true,
+            messages: nextMessages
+              .filter((m) => m.role === "user" || m.role === "assistant")
+              .map((m) => ({ role: m.role, content: m.content })),
+          }),
+        });
+
+        if (!res.ok || !res.body) {
+          const err = await res.json().catch(() => ({}));
+          throw new Error(
+            err?.error?.message ?? `Request failed (${res.status})`,
+          );
+        }
+
+        const reader = res.body.getReader();
+        const decoder = new TextDecoder();
+        let buffer = "";
+        let eventName = "message";
+
+        while (true) {
+          const { done, value } = await reader.read();
+          if (done) break;
+          buffer += decoder.decode(value, { stream: true });
+          const parts = buffer.split("\n");
+          buffer = parts.pop() ?? "";
+
+          for (const line of parts) {
+            if (line.startsWith("event:")) {
+              eventName = line.slice(6).trim();
+              continue;
+            }
+            if (!line.startsWith("data:")) continue;
+            const data = JSON.parse(line.slice(5).trim());
+
+            if (eventName === "conversation" && data.id) {
+              convIdRef.current = data.id;
+              if (!conversationId) {
+                router.replace(`/app/chat/${data.id}`);
+              }
+            }
+            if (eventName === "token" && data.content) {
+              setMessages((prev) =>
+                prev.map((m) =>
+                  m.id === assistantId
+                    ? { ...m, content: m.content + data.content }
+                    : m,
+                ),
+              );
+            }
+            if (eventName === "error") {
+              throw new Error(data.message ?? "Stream error");
+            }
+            if (eventName === "done") {
+              setMessages((prev) =>
+                prev.map((m) =>
+                  m.id === assistantId
+                    ? {
+                        ...m,
+                        content: data.content ?? m.content,
+                        streaming: false,
+                      }
+                    : m,
+                ),
+              );
+            }
+          }
+        }
+      } catch (e) {
+        if ((e as Error).name === "AbortError") {
+          setMessages((prev) =>
+            prev.map((m) =>
+              m.id === assistantId ? { ...m, streaming: false } : m,
+            ),
+          );
+        } else {
+          setError(e instanceof Error ? e.message : "Chat failed");
+          setMessages((prev) =>
+            prev.map((m) =>
+              m.id === assistantId
+                ? {
+                    ...m,
+                    streaming: false,
+                    content:
+                      m.content ||
+                      "Sorry — the request failed. Check backends and quotas.",
+                  }
+                : m,
+            ),
+          );
+        }
+      } finally {
+        setStreaming(false);
+        abortRef.current = null;
+      }
+    },
+    [messages, model, conversationId, router],
+  );
+
+  return (
+    <div className="flex h-full flex-col">
+      <div className="flex-1 overflow-y-auto">
+        <MessageList
+          messages={messages}
+          onRegenerate={
+            messages.some((m) => m.role === "user")
+              ? () => send("", true)
+              : undefined
+          }
+        />
+        <div ref={bottomRef} />
+      </div>
+      {error ? (
+        <p className="px-4 text-center text-xs text-[var(--afaq-danger)]">
+          {error}
+        </p>
+      ) : null}
+      <Composer
+        model={model}
+        onModelChange={setModel}
+        onSend={(t) => send(t)}
+        streaming={streaming}
+        onStop={() => abortRef.current?.abort()}
+      />
+    </div>
+  );
+}

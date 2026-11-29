@@ -1,0 +1,57 @@
+import { authenticateApiKey } from "@/lib/auth/api-key-auth";
+import { requireSession, sessionToGatewayAuth } from "@/lib/auth/session";
+import {
+  aggregateUsage,
+  getUserQuotaSummary,
+  toOpenAIError,
+  GatewayError,
+} from "@/lib/gateway";
+
+export const runtime = "nodejs";
+export const dynamic = "force-dynamic";
+
+async function resolveAuth(req: Request) {
+  const authHeader = req.headers.get("authorization");
+  if (authHeader?.startsWith("Bearer afaq_")) {
+    return authenticateApiKey(authHeader);
+  }
+  const session = await requireSession();
+  if (session?.user || session?.clerkId) {
+    return sessionToGatewayAuth(session, "api");
+  }
+  if (authHeader) return authenticateApiKey(authHeader);
+  throw new GatewayError("Unauthorized", 401, "auth", false);
+}
+
+export async function GET(req: Request) {
+  try {
+    const auth = await resolveAuth(req);
+    const [summary, quota] = await Promise.all([
+      aggregateUsage(auth.userId),
+      getUserQuotaSummary(auth.userId),
+    ]);
+
+    return Response.json({
+      object: "afaq.usage",
+      user_id: auth.userId,
+      totals: summary,
+      quota: quota
+        ? {
+            daily_tokens_used: quota.dailyTokensUsed,
+            daily_token_limit: quota.dailyTokenLimit,
+            monthly_tokens_used: quota.monthlyTokensUsed,
+            monthly_token_limit: quota.monthlyTokenLimit,
+            daily_requests_used: quota.dailyRequestsUsed,
+            daily_request_limit: quota.dailyRequestLimit,
+            monthly_requests_used: quota.monthlyRequestsUsed,
+            monthly_request_limit: quota.monthlyRequestLimit,
+            daily_reset_at: quota.dailyResetAt,
+            monthly_reset_at: quota.monthlyResetAt,
+          }
+        : null,
+    });
+  } catch (err) {
+    const { status, body } = toOpenAIError(err);
+    return Response.json(body, { status });
+  }
+}

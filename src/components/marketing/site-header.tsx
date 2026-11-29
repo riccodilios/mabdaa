@@ -1,0 +1,55 @@
+import Link from "next/link";
+import { brand } from "@/lib/brand";
+import { Button } from "@/components/ui/button";
+
+const links = [
+  { href: "/models", label: "Models" },
+  { href: "/pricing", label: "Pricing" },
+  { href: "/developers", label: "Developers" },
+  { href: "/docs", label: "Docs" },
+  { href: "/about", label: "About" },
+];
+
+export function SiteHeader() {
+  return (
+    <header className="sticky top-0 z-40 border-b border-[var(--afaq-border-subtle)] bg-[color-mix(in_oklab,var(--afaq-bg)_85%,transparent)] backdrop-blur-md">
+      <div className="mx-auto flex h-16 max-w-6xl items-center justify-between px-4 sm:px-6">
+        <Link href="/" className="flex items-baseline gap-2">
+          <span
+            className="font-[family-name:var(--font-display)] text-xl tracking-tight text-[var(--afaq-text)]"
+            style={{ fontFamily: "var(--font-display)" }}
+          >
+            {brand.name}
+          </span>
+          <span
+            className="text-lg text-[var(--afaq-text-muted)]"
+            style={{ fontFamily: "var(--font-arabic)" }}
+            lang="ar"
+            dir="rtl"
+          >
+            {brand.arabicName}
+          </span>
+        </Link>
+        <nav className="hidden items-center gap-6 md:flex">
+          {links.map((l) => (
+            <Link
+              key={l.href}
+              href={l.href}
+              className="text-sm text-[var(--afaq-text-muted)] transition-colors hover:text-[var(--afaq-text)]"
+            >
+              {l.label}
+            </Link>
+          ))}
+        </nav>
+        <div className="flex items-center gap-2">
+          <Button variant="ghost" size="sm" asChild>
+            <Link href="/sign-in">Sign in</Link>
+          </Button>
+          <Button size="sm" asChild>
+            <Link href="/sign-up">Start exploring</Link>
+          </Button>
+        </div>
+      </div>
+    </header>
+  );
+}
