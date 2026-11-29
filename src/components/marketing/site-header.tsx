@@ -62,7 +62,7 @@ export function SiteHeader() {
                 <Button variant="ghost" size="sm" asChild>
                   <Link href="/app">Open workspace</Link>
                 </Button>
-                <UserButton afterSignOutUrl="/" />
+                <UserButton />
               </SignedIn>
             </>
           ) : (
