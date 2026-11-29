@@ -191,11 +191,20 @@ function filterForCatalogue(all: CanonicalModel[]): CanonicalModel[] {
       m.available &&
       configuredBackends.has(m.routingBackend),
   );
-  const preferredFreeRouters = configuredReal.filter(
-    (m) => m.routingBackend === "omniroute" || m.routingBackend === "freellmapi",
+  const freellmapi = configuredReal.filter(
+    (m) => m.routingBackend === "freellmapi",
   );
-  const real =
-    preferredFreeRouters.length > 0 ? preferredFreeRouters : configuredReal;
+  // Northflank OmniRoute is headless and its free Cloudflare Playground
+  // upstream needs Playwright, so OmniRoute chat currently 503s. Prefer the
+  // working FreeLLMAPI catalogue for the public UI until OmniRoute has a
+  // browser-capable or otherwise working free chat path.
+  if (freellmapi.length > 0) {
+    return freellmapi;
+  }
+  const omniroute = configuredReal.filter(
+    (m) => m.routingBackend === "omniroute",
+  );
+  const real = omniroute.length > 0 ? omniroute : configuredReal;
   if (real.length > 0) {
     // Production / normal path: only real models in the public catalogue.
     // Simulated models remain resolvable by exact ID when explicitly enabled.

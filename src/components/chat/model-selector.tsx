@@ -68,8 +68,32 @@ export function ModelSelector({
       : null);
 
   useEffect(() => {
-    if (!value && models[0]) onChange(models[0].canonicalId);
-  }, [models, value, onChange]);
+    if (loading || models.length === 0) return;
+
+    const preferred =
+      models.find(
+        (m) =>
+          m.routingBackend === "freellmapi" &&
+          (m.displayName === "auto" ||
+            m.canonicalId.endsWith("/auto") ||
+            m.canonicalId.includes("/freellmapi/auto")),
+      ) ??
+      models.find((m) => m.routingBackend === "freellmapi") ??
+      models[0];
+
+    if (!preferred) return;
+
+    const current = models.find((m) => m.canonicalId === value);
+    const stuckOnBrokenOmniAuto =
+      !!current &&
+      current.routingBackend === "omniroute" &&
+      (/^auto([/:].*)?$/i.test(current.displayName) ||
+        current.canonicalId.includes("/omniroute/auto"));
+
+    if (!value || !current || stuckOnBrokenOmniAuto) {
+      if (preferred.canonicalId !== value) onChange(preferred.canonicalId);
+    }
+  }, [models, value, loading, onChange]);
 
   return (
     <div className="relative">
