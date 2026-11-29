@@ -6,8 +6,7 @@ import { createFreeLLMAPIAdapter } from "./freellmapi";
 import { createTestAdapter } from "./test";
 
 /**
- * Production: Groq only (authorized free-tier Customer Application use).
- * Non-production: Groq (if keyed) → OmniRoute → FreeLLMAPI → optional Test.
+ * Real backends are available in any runtime when configured.
  * Test never silently substitutes for a real backend in production.
  */
 export function getAdapters(opts?: {
@@ -17,17 +16,14 @@ export function getAdapters(opts?: {
   const list: InferenceAdapter[] = [];
   const isProd = env.NODE_ENV === "production";
 
+  const omni = createOmniRouteAdapter();
+  if (omni) list.push(omni);
+
+  const free = createFreeLLMAPIAdapter();
+  if (free) list.push(free);
+
   const groq = createGroqAdapter();
   if (groq) list.push(groq);
-
-  // Local / staging routers — never registered in production
-  if (!isProd) {
-    const omni = createOmniRouteAdapter();
-    if (omni) list.push(omni);
-
-    const free = createFreeLLMAPIAdapter();
-    if (free) list.push(free);
-  }
 
   const allowTest =
     !isProd &&

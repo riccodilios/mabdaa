@@ -35,7 +35,7 @@ async function selectAdaptersForModel(
 ): Promise<{ adapters: InferenceAdapter[]; fallbackModel: CanonicalModel | null }> {
   // Prefer the model's mapped backend. Eligible failover only for the same
   // portable upstream ID on another real backend (dev multi-backend only).
-  // Production is Groq-only — no paid fallback, no Test substitution.
+  // Never substitute the simulated Test adapter when a real backend exists.
   const primary = getAdapter(model.routingBackend);
   const ordered: InferenceAdapter[] = [];
   let fallbackModel: CanonicalModel | null = null;
@@ -53,13 +53,8 @@ async function selectAdaptersForModel(
       !isCircuitOpen(altAdapter.type) &&
       !ordered.some((o) => o.type === altAdapter.type)
     ) {
-      if (alt.routingBackend === "groq") {
-        ordered.unshift(altAdapter);
-        fallbackModel = model;
-      } else {
-        ordered.push(altAdapter);
-        fallbackModel = alt;
-      }
+      ordered.push(altAdapter);
+      fallbackModel = alt;
     }
   }
 
@@ -207,7 +202,7 @@ export async function gatewayChatCompletion(params: {
 
   const meta: GatewayResultMeta = {
     requestId,
-    backend: (adapters[0]?.type ?? "groq") as BackendType,
+    backend: (adapters[0]?.type ?? model.routingBackend) as BackendType,
     requestedModel: model.canonicalId,
     actualModel: model.canonicalId,
     durationMs: Date.now() - started,

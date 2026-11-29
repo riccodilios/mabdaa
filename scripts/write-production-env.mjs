@@ -3,6 +3,7 @@ import path from "path";
 import { fileURLToPath } from "url";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+const temp = process.env.TEMP || process.env.TMP || "";
 
 function parseEnv(text) {
   const out = {};
@@ -29,8 +30,23 @@ function esc(v) {
   return v;
 }
 
+function readIfExists(filePath) {
+  try {
+    return fs.readFileSync(filePath, "utf8").trim();
+  } catch {
+    return "";
+  }
+}
+
 const localPath = path.join(root, ".env.local");
 const local = parseEnv(fs.readFileSync(localPath, "utf8"));
+const nfSecretsDir = temp ? path.join(temp, "mabdaa-nf-secrets") : "";
+const omniNorthflankKey = nfSecretsDir
+  ? readIfExists(path.join(nfSecretsDir, "omni_api_key.txt"))
+  : "";
+const freeNorthflankKey = nfSecretsDir
+  ? readIfExists(path.join(nfSecretsDir, "free_api_key.txt"))
+  : "";
 
 const prod = { ...local };
 
@@ -60,17 +76,20 @@ prod.MABDAA_GLOBAL_DAILY_TOKEN_LIMIT =
 // Strip local-only / dangerous production values
 delete prod.MABDAA_DEV_API_KEY;
 delete prod.FILE_STORAGE_DIR;
-delete prod.OMNIROUTE_BASE_URL;
-delete prod.OMNIROUTE_API_KEY;
-delete prod.FREELLMAPI_BASE_URL;
-delete prod.FREELLMAPI_API_KEY;
+delete prod.GROQ_BASE_URL;
 
 if (!prod.MABDAA_SUPER_ADMIN_CLERK_IDS) {
   prod.MABDAA_SUPER_ADMIN_CLERK_IDS = "";
 }
-if (!prod.GROQ_API_KEY) {
-  prod.GROQ_API_KEY = "";
-}
+prod.OMNIROUTE_BASE_URL =
+  "https://http--omniroute--q27csk2nkzxr.code.run/v1";
+prod.FREELLMAPI_BASE_URL =
+  "https://http--freellmapi--q27csk2nkzxr.code.run/v1";
+if (omniNorthflankKey) prod.OMNIROUTE_API_KEY = omniNorthflankKey;
+if (freeNorthflankKey) prod.FREELLMAPI_API_KEY = freeNorthflankKey;
+if (!prod.OMNIROUTE_API_KEY) prod.OMNIROUTE_API_KEY = "";
+if (!prod.FREELLMAPI_API_KEY) prod.FREELLMAPI_API_KEY = "";
+delete prod.GROQ_API_KEY;
 
 const order = [
   "NEXT_PUBLIC_APP_URL",
@@ -89,7 +108,10 @@ const order = [
   "NEON_BRANCH",
   "NEON_BRANCH_ID",
   "NEON_FUNCTION_HOST_SUFFIX",
-  "GROQ_API_KEY",
+  "OMNIROUTE_BASE_URL",
+  "OMNIROUTE_API_KEY",
+  "FREELLMAPI_BASE_URL",
+  "FREELLMAPI_API_KEY",
   "GATEWAY_DEFAULT_TIMEOUT_MS",
   "GATEWAY_ENABLE_TEST_ADAPTER",
   "DEFAULT_DAILY_TOKEN_LIMIT",
@@ -105,8 +127,8 @@ const order = [
 const lines = [
   "# Mabdaa — Netlify production env (Site settings → Environment variables → Import)",
   "# Site URL: https://mabdaa.netlify.app",
-  "# Required: GROQ_API_KEY from https://console.groq.com (free tier).",
-  "# Do NOT set OMNIROUTE_*/FREELLMAPI_*/NODE_ENV/MABDAA_DEV_API_KEY on Netlify.",
+  "# Required: public Northflank router URLs plus their server-side auth keys.",
+  "# Do NOT set NODE_ENV or MABDAA_DEV_API_KEY on Netlify.",
   "# Do NOT mark NEXT_PUBLIC_* / limits as secrets (scanner false positives).",
   "",
 ];
@@ -133,5 +155,5 @@ lines.push("");
 fs.writeFileSync(path.join(root, ".env.production"), lines.join("\n"), "utf8");
 
 console.log(
-  `Wrote .env.production (${Object.keys(prod).length} keys). GROQ_API_KEY set: ${Boolean(prod.GROQ_API_KEY)}`,
+  `Wrote .env.production (${Object.keys(prod).length} keys). OmniRoute set: ${Boolean(prod.OMNIROUTE_BASE_URL && prod.OMNIROUTE_API_KEY)}. FreeLLMAPI set: ${Boolean(prod.FREELLMAPI_BASE_URL && prod.FREELLMAPI_API_KEY)}`,
 );

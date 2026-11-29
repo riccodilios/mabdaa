@@ -22,8 +22,8 @@ export default async function AdminSystemPage() {
         <li>Clerk: {isClerkConfigured() ? "configured" : "missing"}</li>
         <li>Database: {isDatabaseConfigured() ? "configured" : "missing"}</li>
         <li>Groq: {backends.groq ? "configured" : "missing"}</li>
-        <li>OmniRoute (dev): {backends.omniroute ? "configured" : "missing"}</li>
-        <li>FreeLLMAPI (dev): {backends.freellmapi ? "configured" : "missing"}</li>
+        <li>OmniRoute: {backends.omniroute ? "configured" : "missing"}</li>
+        <li>FreeLLMAPI: {backends.freellmapi ? "configured" : "missing"}</li>
         <li>Test adapter (dev): {backends.test ? "enabled" : "disabled"}</li>
       </ul>
       {config.warnings.length ? (

@@ -24,12 +24,12 @@ const envSchema = z.object({
   NEON_BRANCH_ID: z.string().optional(),
   NEON_FUNCTION_HOST_SUFFIX: z.string().optional(),
 
-  // Production inference (Groq free tier — server-side only)
+  // OpenAI-compatible inference routers (server-side only)
   GROQ_API_KEY: z.string().optional(),
   /** Optional override; default https://api.groq.com/openai/v1 */
   GROQ_BASE_URL: z.string().url().optional(),
 
-  // Local/dev routers only — ignored in production adapter registration
+  // OpenAI-compatible routers
   OMNIROUTE_BASE_URL: z.string().url().optional(),
   OMNIROUTE_API_KEY: z.string().optional(),
   FREELLMAPI_BASE_URL: z.string().url().optional(),
@@ -107,15 +107,12 @@ export function getConfiguredBackends(): {
   test: boolean;
 } {
   const env = getEnv();
-  const isProd = env.NODE_ENV === "production";
   return {
     groq: Boolean(env.GROQ_API_KEY),
-    omniroute:
-      !isProd && Boolean(env.OMNIROUTE_BASE_URL && env.OMNIROUTE_API_KEY),
-    freellmapi:
-      !isProd && Boolean(env.FREELLMAPI_BASE_URL && env.FREELLMAPI_API_KEY),
+    omniroute: Boolean(env.OMNIROUTE_BASE_URL && env.OMNIROUTE_API_KEY),
+    freellmapi: Boolean(env.FREELLMAPI_BASE_URL && env.FREELLMAPI_API_KEY),
     test:
-      !isProd &&
+      env.NODE_ENV !== "production" &&
       (env.GATEWAY_ENABLE_TEST_ADAPTER || env.NODE_ENV === "test"),
   };
 }
@@ -148,18 +145,14 @@ export function validateStartupConfig(): {
   }
   const backends = getConfiguredBackends();
   const env = getEnv();
-  if (env.NODE_ENV === "production" && !backends.groq) {
-    warnings.push(
-      "GROQ_API_KEY is not set. Production has no authorized inference provider.",
-    );
-  } else if (
+  if (
     !backends.groq &&
     !backends.omniroute &&
     !backends.freellmapi &&
     !backends.test
   ) {
     warnings.push(
-      "No inference backends configured. Set GROQ_API_KEY (production) or local OMNIROUTE_*/FREELLMAPI_*/GATEWAY_ENABLE_TEST_ADAPTER.",
+      "No inference backends configured. Set OMNIROUTE_*/FREELLMAPI_* and/or GROQ_API_KEY. Test adapter remains non-production only.",
     );
   }
 

@@ -183,7 +183,19 @@ export async function syncModelsFromBackends(): Promise<CanonicalModel[]> {
 }
 
 function filterForCatalogue(all: CanonicalModel[]): CanonicalModel[] {
-  const real = all.filter((m) => m.routingBackend !== "test" && m.enabled && m.available);
+  const configuredBackends = new Set(getRealAdapters().map((a) => a.type));
+  const configuredReal = all.filter(
+    (m) =>
+      m.routingBackend !== "test" &&
+      m.enabled &&
+      m.available &&
+      configuredBackends.has(m.routingBackend),
+  );
+  const preferredFreeRouters = configuredReal.filter(
+    (m) => m.routingBackend === "omniroute" || m.routingBackend === "freellmapi",
+  );
+  const real =
+    preferredFreeRouters.length > 0 ? preferredFreeRouters : configuredReal;
   if (real.length > 0) {
     // Production / normal path: only real models in the public catalogue.
     // Simulated models remain resolvable by exact ID when explicitly enabled.
@@ -196,14 +208,22 @@ function filterForCatalogue(all: CanonicalModel[]): CanonicalModel[] {
 export async function listEnabledModels(opts?: {
   includeSimulated?: boolean;
 }): Promise<CanonicalModel[]> {
+  const configuredBackends = new Set(getRealAdapters().map((a) => a.type));
+  const allowModel = (m: CanonicalModel) =>
+    m.routingBackend === "test" ||
+    m.simulated ||
+    configuredBackends.has(m.routingBackend);
+
   const db = tryGetDb();
   if (!db) {
     if (memoryRegistry.length === 0) {
       await syncModelsFromBackends();
     }
-    const filtered = filterForCatalogue(memoryRegistry);
+    const filtered = filterForCatalogue(memoryRegistry.filter(allowModel));
     if (opts?.includeSimulated) {
-      return memoryRegistry.filter((m) => m.enabled && m.available);
+      return memoryRegistry.filter(
+        (m) => m.enabled && m.available && allowModel(m),
+      );
     }
     return filtered;
   }
@@ -235,8 +255,9 @@ export async function listEnabledModels(opts?: {
       Boolean((r.metadata as { simulated?: boolean } | null)?.simulated),
   }));
 
-  if (opts?.includeSimulated) return mapped;
-  return filterForCatalogue(mapped);
+  const configured = mapped.filter(allowModel);
+  if (opts?.includeSimulated) return configured;
+  return filterForCatalogue(configured);
 }
 
 export async function resolveModel(
@@ -264,7 +285,8 @@ export async function resolveModel(
     return exact;
   }
 
-  // mabdaa/auto — prefer Groq (production), then local OmniRoute/FreeLLMAPI; never silent test
+  // mabdaa/auto — prefer the internal free routers first, then any other real
+  // configured backend. Test is never a silent production substitute.
   if (canonicalOrUpstream === "mabdaa/auto" || canonicalOrUpstream === "auto") {
     const real = all.filter(
       (m) =>
@@ -274,22 +296,22 @@ export async function resolveModel(
         m.routingBackend !== "test" &&
         !m.simulated,
     );
-    // Prefer chat-capable Groq models; skip whisper/guard-only if tagged via name
-    const groqChat = real.filter(
+    const omni = real.find((m) => m.routingBackend === "omniroute");
+    if (omni) return omni;
+
+    const free = real.find((m) => m.routingBackend === "freellmapi");
+    if (free) return free;
+
+    const otherReal = real.find(
       (m) =>
-        m.routingBackend === "groq" &&
+        m.routingBackend !== "omniroute" &&
+        m.routingBackend !== "freellmapi" &&
         !/whisper|guard|tts|orpheus/i.test(m.upstreamModelId),
     );
-    if (groqChat[0]) return groqChat[0];
-    const groqAny = real.find((m) => m.routingBackend === "groq");
-    if (groqAny) return groqAny;
+    if (otherReal) return otherReal;
 
-    if (getEnv().NODE_ENV !== "production") {
-      const omni = real.find((m) => m.routingBackend === "omniroute");
-      if (omni) return omni;
-      const free = real.find((m) => m.routingBackend === "freellmapi");
-      if (free) return free;
-    }
+    const anyReal = real[0];
+    if (anyReal) return anyReal;
 
     if (!hasRealInferenceConfigured()) {
       const env = getEnv();
