@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { ClerkProvider } from "@clerk/nextjs";
 import {
   Syne,
@@ -48,6 +48,14 @@ export const metadata: Metadata = {
     apple: [{ url: "/brand/mabdaa-logo.png", type: "image/png" }],
     shortcut: "/brand/mabdaa-logo.png",
   },
+};
+
+export const viewport: Viewport = {
+  width: "device-width",
+  initialScale: 1,
+  viewportFit: "cover",
+  // Raise layout with the keyboard instead of panning the page away.
+  interactiveWidget: "resizes-content",
 };
 
 function Providers({ children }: { children: React.ReactNode }) {

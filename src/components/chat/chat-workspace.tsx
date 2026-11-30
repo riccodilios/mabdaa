@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Ghost, MessageSquarePlus } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { useVisualViewportInset } from "@/hooks/use-visual-viewport";
 import { Composer } from "./composer";
 import { MessageList, type UiMessage } from "./message-list";
 import { cn } from "@/lib/utils";
@@ -30,11 +31,26 @@ export function ChatWorkspace({
   const [error, setError] = useState<string | null>(null);
   const abortRef = useRef<AbortController | null>(null);
   const convIdRef = useRef<string | undefined>(conversationId);
+  const scrollRef = useRef<HTMLDivElement>(null);
   const bottomRef = useRef<HTMLDivElement>(null);
+  const keyboardInset = useVisualViewportInset();
+
+  const scrollToLatest = useCallback((smooth = true) => {
+    const scroller = scrollRef.current;
+    if (!scroller) return;
+    scroller.scrollTo({
+      top: scroller.scrollHeight,
+      behavior: smooth ? "smooth" : "auto",
+    });
+  }, []);
 
   useEffect(() => {
-    bottomRef.current?.scrollIntoView({ behavior: "smooth" });
-  }, [messages]);
+    scrollToLatest(true);
+  }, [messages, scrollToLatest]);
+
+  useEffect(() => {
+    if (keyboardInset > 0) scrollToLatest(false);
+  }, [keyboardInset, scrollToLatest]);
 
   const send = useCallback(
     async (text: string, regenerate = false) => {
@@ -205,7 +221,14 @@ export function ChatWorkspace({
   );
 
   return (
-    <div className="flex h-full min-h-0 w-full flex-col">
+    <div
+      className="flex min-h-0 w-full flex-col"
+      style={{
+        height: keyboardInset > 0 ? `calc(100% - ${keyboardInset}px)` : "100%",
+        maxHeight:
+          keyboardInset > 0 ? `calc(100% - ${keyboardInset}px)` : "100%",
+      }}
+    >
       {/* Desktop top-right actions (mobile already has these in the app header) */}
       <div className="hidden h-12 shrink-0 items-center justify-end gap-0.5 border-b border-[var(--mabdaa-border-subtle)] px-3 md:flex">
         <Button
@@ -234,7 +257,10 @@ export function ChatWorkspace({
           Temporary chat — this conversation won’t be saved.
         </div>
       ) : null}
-      <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
+      <div
+        ref={scrollRef}
+        className="min-h-0 flex-1 overflow-y-auto overscroll-y-contain touch-pan-y [-webkit-overflow-scrolling:touch]"
+      >
         <MessageList
           messages={messages}
           streaming={streaming}
@@ -247,10 +273,10 @@ export function ChatWorkspace({
               : undefined
           }
         />
-        <div ref={bottomRef} />
+        <div ref={bottomRef} className="h-px w-full shrink-0" />
       </div>
       {error ? (
-        <p className="px-4 text-center text-xs text-[var(--mabdaa-danger)]">
+        <p className="shrink-0 px-4 text-center text-xs text-[var(--mabdaa-danger)]">
           {error}
         </p>
       ) : null}
@@ -260,6 +286,7 @@ export function ChatWorkspace({
         onSend={(t) => send(t)}
         streaming={streaming}
         onStop={() => abortRef.current?.abort()}
+        onFocusInput={() => scrollToLatest(false)}
       />
     </div>
   );

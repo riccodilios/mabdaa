@@ -1,7 +1,8 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
-import { ChevronDown, Search } from "lucide-react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
+import { ChevronDown, Search, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
@@ -41,6 +42,12 @@ export function ModelSelector({
   const [models, setModels] = useState<ModelOption[]>([]);
   const [q, setQ] = useState("");
   const [loading, setLoading] = useState(true);
+  const [mounted, setMounted] = useState(false);
+  const triggerRef = useRef<HTMLButtonElement>(null);
+
+  useEffect(() => {
+    setMounted(true);
+  }, []);
 
   useEffect(() => {
     let cancelled = false;
@@ -57,6 +64,20 @@ export function ModelSelector({
       cancelled = true;
     };
   }, []);
+
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setOpen(false);
+    };
+    window.addEventListener("keydown", onKey);
+    const prev = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => {
+      window.removeEventListener("keydown", onKey);
+      document.body.style.overflow = prev;
+    };
+  }, [open]);
 
   const filtered = useMemo(() => {
     const query = q.trim().toLowerCase();
@@ -99,67 +120,111 @@ export function ModelSelector({
     }
   }, [models, value, loading, onChange]);
 
+  const pick = (id: string) => {
+    onChange(id);
+    setOpen(false);
+    setQ("");
+  };
+
+  const panel =
+    open && mounted
+      ? createPortal(
+          <div className="fixed inset-0 z-[80] md:flex md:items-end md:justify-start md:p-4 lg:items-center lg:justify-center">
+            <button
+              type="button"
+              className="absolute inset-0 bg-black/55"
+              aria-label="Close model picker"
+              onClick={() => setOpen(false)}
+            />
+            <div
+              role="dialog"
+              aria-modal="true"
+              aria-label="Select model"
+              className={cn(
+                "absolute inset-x-0 bottom-0 flex max-h-[min(72dvh,560px)] flex-col rounded-t-2xl border border-[var(--mabdaa-border)] bg-[var(--mabdaa-bg-elevated)] shadow-2xl",
+                "md:relative md:inset-auto md:mb-[max(5.5rem,env(safe-area-inset-bottom))] md:ml-4 md:w-[min(360px,92vw)] md:max-h-[min(70vh,480px)] md:rounded-2xl",
+              )}
+              style={{
+                paddingBottom: "max(0.75rem, env(safe-area-inset-bottom))",
+              }}
+            >
+              <div className="flex items-center justify-between gap-2 border-b border-[var(--mabdaa-border-subtle)] px-3 py-2.5">
+                <p className="text-sm font-medium">Models</p>
+                <Button
+                  type="button"
+                  size="icon"
+                  variant="ghost"
+                  className="h-9 w-9"
+                  onClick={() => setOpen(false)}
+                  aria-label="Close"
+                >
+                  <X className="h-4 w-4" />
+                </Button>
+              </div>
+              <div className="relative px-3 pt-2">
+                <Search className="pointer-events-none absolute left-5 top-[0.85rem] h-4 w-4 text-[var(--mabdaa-text-muted)]" />
+                <Input
+                  className="pl-8"
+                  placeholder="Search models"
+                  value={q}
+                  onChange={(e) => setQ(e.target.value)}
+                  autoFocus
+                />
+              </div>
+              <ul className="mt-2 min-h-0 flex-1 overflow-y-auto overscroll-contain px-2 pb-2 [-webkit-overflow-scrolling:touch]">
+                {filtered.length === 0 ? (
+                  <li className="px-2 py-6 text-center text-xs text-[var(--mabdaa-text-muted)]">
+                    No ready models right now.
+                  </li>
+                ) : (
+                  filtered.map((m) => (
+                    <li key={m.canonicalId}>
+                      <button
+                        type="button"
+                        className={cn(
+                          "flex w-full flex-col rounded-xl px-3 py-2.5 text-left hover:bg-[var(--mabdaa-bg-muted)]",
+                          m.canonicalId === value && "bg-[var(--mabdaa-bg-muted)]",
+                        )}
+                        onClick={() => pick(m.canonicalId)}
+                      >
+                        <span className="text-sm font-medium">
+                          {m.displayName}
+                        </span>
+                        <span className="text-xs text-[var(--mabdaa-text-muted)]">
+                          {m.routingBackend}
+                          {m.contextLimit
+                            ? ` · ${m.contextLimit.toLocaleString()} ctx`
+                            : ""}
+                        </span>
+                      </button>
+                    </li>
+                  ))
+                )}
+              </ul>
+            </div>
+          </div>,
+          document.body,
+        )
+      : null;
+
   return (
     <div className="relative min-w-0">
       <Button
+        ref={triggerRef}
         type="button"
         variant="outline"
         size="sm"
         className="max-w-[min(240px,55vw)] justify-between gap-2 rounded-full"
+        aria-expanded={open}
+        aria-haspopup="dialog"
         onClick={() => setOpen((o) => !o)}
       >
         <span className="truncate">
-          {loading
-            ? "Loading…"
-            : selected?.displayName ?? "Select model"}
+          {loading ? "Loading…" : (selected?.displayName ?? "Select model")}
         </span>
         <ChevronDown className="h-4 w-4 shrink-0 opacity-60" />
       </Button>
-      {open ? (
-        <div className="absolute left-0 bottom-full z-50 mb-2 w-[min(320px,92vw)] rounded-2xl border border-[var(--mabdaa-border)] bg-[var(--mabdaa-bg-elevated)] p-2 shadow-xl sm:bottom-auto sm:top-full sm:mb-0 sm:mt-2">
-          <div className="relative mb-2">
-            <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-[var(--mabdaa-text-muted)]" />
-            <Input
-              className="pl-8"
-              placeholder="Search models"
-              value={q}
-              onChange={(e) => setQ(e.target.value)}
-              autoFocus
-            />
-          </div>
-          <ul className="max-h-56 overflow-y-auto sm:max-h-64">
-            {filtered.length === 0 ? (
-              <li className="px-2 py-3 text-xs text-[var(--mabdaa-text-muted)]">
-                No ready models right now.
-              </li>
-            ) : (
-              filtered.map((m) => (
-                <li key={m.canonicalId}>
-                  <button
-                    type="button"
-                    className={cn(
-                      "flex w-full flex-col rounded-xl px-2 py-2 text-left hover:bg-[var(--mabdaa-bg-muted)]",
-                      m.canonicalId === value && "bg-[var(--mabdaa-bg-muted)]",
-                    )}
-                    onClick={() => {
-                      onChange(m.canonicalId);
-                      setOpen(false);
-                    }}
-                  >
-                    <span className="text-sm font-medium">{m.displayName}</span>
-                    <span className="text-xs text-[var(--mabdaa-text-muted)]">
-                      {m.routingBackend}
-                      {m.contextLimit
-                        ? ` · ${m.contextLimit.toLocaleString()} ctx`
-                        : ""}
-                    </span>
-                  </button>
-                </li>
-              ))
-            )}
-          </ul>
-        </div>
-      ) : null}
+      {panel}
     </div>
   );
 }

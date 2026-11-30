@@ -15,6 +15,7 @@ export function Composer({
   onStop,
   streaming,
   disabled,
+  onFocusInput,
 }: {
   model: string;
   onModelChange: (id: string) => void;
@@ -22,6 +23,8 @@ export function Composer({
   onStop?: () => void;
   streaming?: boolean;
   disabled?: boolean;
+  /** Called when the message field is focused (e.g. keep latest messages visible). */
+  onFocusInput?: () => void;
 }) {
   const [text, setText] = useState("");
   const ref = useRef<HTMLTextAreaElement>(null);
@@ -42,7 +45,12 @@ export function Composer({
   };
 
   return (
-    <div className="safe-bottom w-full border-t border-[var(--mabdaa-border-subtle)] bg-[color-mix(in_oklab,var(--mabdaa-bg)_92%,transparent)] px-2 pb-2 pt-2 backdrop-blur-md sm:p-4">
+    <div
+      className={cn(
+        "safe-bottom w-full shrink-0 border-t border-[var(--mabdaa-border-subtle)]",
+        "bg-[color-mix(in_oklab,var(--mabdaa-bg)_94%,transparent)] px-2 pb-2 pt-2 backdrop-blur-md sm:p-4",
+      )}
+    >
       <div className="mx-auto w-full max-w-3xl">
         <div className="mb-1.5 flex items-center justify-between gap-2 px-0.5 sm:mb-2">
           <ModelSelector value={model} onChange={onModelChange} />
@@ -67,8 +75,14 @@ export function Composer({
             ref={ref}
             value={text}
             onChange={(e) => setText(e.target.value)}
+            onFocus={() => {
+              onFocusInput?.();
+              // After keyboard animation, keep caret area in view inside the shell.
+              window.setTimeout(() => onFocusInput?.(), 300);
+            }}
             placeholder="Message Mabdaa…"
             rows={1}
+            enterKeyHint="send"
             className="max-h-36 min-h-[44px] flex-1 resize-none border-0 bg-transparent px-2 py-2.5 text-[16px] leading-snug focus-visible:ring-0 sm:max-h-40 sm:text-sm"
             onKeyDown={(e) => {
               if (e.key === "Enter" && !e.shiftKey) {
