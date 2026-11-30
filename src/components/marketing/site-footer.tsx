@@ -1,21 +1,30 @@
 import Link from "next/link";
 import { brand } from "@/lib/brand";
+import { MabdaaLogo } from "@/components/brand/logo";
 
 export function SiteFooter() {
   return (
     <footer className="border-t border-[var(--mabdaa-border-subtle)] bg-[var(--mabdaa-bg-elevated)]">
       <div className="mx-auto grid max-w-6xl gap-8 px-4 py-12 sm:px-6 md:grid-cols-4">
         <div className="md:col-span-2">
-          <div className="flex items-baseline gap-2">
-            <span
-              className="text-lg font-semibold"
-              style={{ fontFamily: "var(--font-display)" }}
-            >
-              {brand.name}
-            </span>
-            <span lang="ar" dir="rtl" className="text-[var(--mabdaa-text-muted)]">
-              {brand.arabicName}
-            </span>
+          <div className="flex items-center gap-2.5">
+            <MabdaaLogo size={28} />
+            <div className="flex items-baseline gap-2">
+              <span
+                className="text-lg font-semibold"
+                style={{ fontFamily: "var(--font-display)" }}
+              >
+                {brand.name}
+              </span>
+              <span
+                lang="ar"
+                dir="rtl"
+                className="text-[var(--mabdaa-text-muted)]"
+                style={{ fontFamily: "var(--font-arabic)" }}
+              >
+                {brand.arabicName}
+              </span>
+            </div>
           </div>
           <p className="mt-3 max-w-md text-sm text-[var(--mabdaa-text-muted)]">
             {brand.tagline}

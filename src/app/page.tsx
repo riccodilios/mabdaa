@@ -62,7 +62,7 @@ export default async function HomePage() {
         <section className="mabdaa-grid-bg mabdaa-noise relative overflow-hidden">
           <div className="relative mx-auto flex min-h-[88vh] max-w-6xl flex-col justify-center px-4 py-20 sm:px-6">
             <div className="animate-mabdaa-fade-up mb-6 flex items-center gap-3 text-[var(--mabdaa-text)]">
-              <MabdaaLogo size={40} />
+              <MabdaaLogo size={48} priority />
               <div>
                 <p
                   className="text-sm tracking-[0.2em] text-[var(--mabdaa-text-muted)]"

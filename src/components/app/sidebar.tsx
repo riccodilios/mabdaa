@@ -63,7 +63,7 @@ function SidebarBody({
           onClick={onNavigate}
           className="flex min-w-0 items-center gap-2"
         >
-          <MabdaaLogo size={28} className="text-[var(--mabdaa-text)]" />
+          <MabdaaLogo size={28} />
           <span className="min-w-0">
             <span
               className="block truncate text-base font-semibold leading-tight"

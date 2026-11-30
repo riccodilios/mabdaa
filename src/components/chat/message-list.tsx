@@ -30,8 +30,8 @@ export function MessageList({
   if (messages.length === 0) {
     return (
       <div className="flex flex-1 flex-col items-center justify-center px-4 py-10 text-center sm:py-16">
-        <div className="mb-5 flex h-14 w-14 items-center justify-center rounded-2xl border border-[var(--mabdaa-border)] bg-[var(--mabdaa-bg-elevated)] text-[var(--mabdaa-text)]">
-          <MabdaaLogo size={32} />
+        <div className="mb-5 overflow-hidden rounded-2xl border border-[var(--mabdaa-border)] shadow-[0_0_32px_-10px_color-mix(in_oklab,var(--mabdaa-accent)_35%,transparent)]">
+          <MabdaaLogo size={56} rounded={false} priority />
         </div>
         <p
           className="text-xs tracking-[0.22em] text-[var(--mabdaa-text-muted)] uppercase"
@@ -77,9 +77,7 @@ export function MessageList({
                   aria-label="Mabdaa is composing"
                 />
               ) : (
-                <div className="flex h-5 w-5 items-center justify-center text-[var(--mabdaa-accent)]">
-                  <MabdaaLogo size={18} />
-                </div>
+                <MabdaaLogo size={20} className="mt-0.5" />
               )}
             </div>
           ) : null}

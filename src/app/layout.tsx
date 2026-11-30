@@ -41,6 +41,11 @@ export const metadata: Metadata = {
   },
   description: brand.description,
   metadataBase: new URL(brand.domain),
+  icons: {
+    icon: [{ url: "/brand/mabdaa-logo.jpg", type: "image/jpeg" }],
+    apple: [{ url: "/brand/mabdaa-logo.jpg", type: "image/jpeg" }],
+    shortcut: "/brand/mabdaa-logo.jpg",
+  },
 };
 
 function Providers({ children }: { children: React.ReactNode }) {
