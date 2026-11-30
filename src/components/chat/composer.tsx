@@ -42,8 +42,8 @@ export function Composer({
   };
 
   return (
-    <div className="safe-bottom border-t border-[var(--mabdaa-border-subtle)] bg-[color-mix(in_oklab,var(--mabdaa-bg)_92%,transparent)] px-2 pb-2 pt-2 backdrop-blur-md sm:p-4">
-      <div className="mx-auto max-w-3xl">
+    <div className="safe-bottom w-full border-t border-[var(--mabdaa-border-subtle)] bg-[color-mix(in_oklab,var(--mabdaa-bg)_92%,transparent)] px-2 pb-2 pt-2 backdrop-blur-md sm:p-4">
+      <div className="mx-auto w-full max-w-3xl">
         <div className="mb-1.5 flex items-center justify-between gap-2 px-0.5 sm:mb-2">
           <ModelSelector value={model} onChange={onModelChange} />
           {streaming ? (

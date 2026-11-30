@@ -1,4 +1,3 @@
-import Image from "next/image";
 import { cn } from "@/lib/utils";
 
 export const MABDAA_LOGO_SRC = "/brand/mabdaa-logo.png";
@@ -20,46 +19,61 @@ export function MabdaaLogo({
 }) {
   const desktop = sizeLg ?? Math.round(size * 1.5);
 
+  // Plain <img> avoids next/image letterboxing that can look like a dark plate.
   if (desktop === size) {
     return (
-      <Image
+      // eslint-disable-next-line @next/next/no-img-element
+      <img
         src={MABDAA_LOGO_SRC}
         alt={alt}
         width={size}
         height={size}
-        priority={priority}
-        className={cn("shrink-0 bg-transparent object-contain", className)}
-        style={{ width: size, height: size, background: "transparent" }}
+        decoding="async"
+        fetchPriority={priority ? "high" : "auto"}
+        className={cn("shrink-0 object-contain", className)}
+        style={{
+          width: size,
+          height: size,
+          backgroundColor: "transparent",
+          background: "none",
+        }}
       />
     );
   }
 
   return (
     <>
-      <Image
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img
         src={MABDAA_LOGO_SRC}
         alt={alt}
         width={size}
         height={size}
-        priority={priority}
-        className={cn(
-          "shrink-0 bg-transparent object-contain sm:hidden",
-          className,
-        )}
-        style={{ width: size, height: size, background: "transparent" }}
+        decoding="async"
+        fetchPriority={priority ? "high" : "auto"}
+        className={cn("shrink-0 object-contain sm:hidden", className)}
+        style={{
+          width: size,
+          height: size,
+          backgroundColor: "transparent",
+          background: "none",
+        }}
       />
-      <Image
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img
         src={MABDAA_LOGO_SRC}
         alt=""
         width={desktop}
         height={desktop}
-        priority={priority}
+        decoding="async"
         aria-hidden
-        className={cn(
-          "hidden shrink-0 bg-transparent object-contain sm:inline-block",
-          className,
-        )}
-        style={{ width: desktop, height: desktop, background: "transparent" }}
+        className={cn("hidden shrink-0 object-contain sm:inline-block", className)}
+        style={{
+          width: desktop,
+          height: desktop,
+          backgroundColor: "transparent",
+          background: "none",
+        }}
       />
     </>
   );

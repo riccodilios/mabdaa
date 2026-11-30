@@ -201,7 +201,7 @@ export function ChatWorkspace({
   );
 
   return (
-    <div className="flex h-full min-h-0 flex-col">
+    <div className="flex h-full min-h-0 w-full flex-col">
       {temporary ? (
         <div className="shrink-0 border-b border-[var(--mabdaa-border-subtle)] bg-[var(--mabdaa-bg-muted)] px-3 py-2 text-center text-[11px] text-[var(--mabdaa-text-muted)] sm:text-xs">
           Temporary chat — this conversation won’t be saved.

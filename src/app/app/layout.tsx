@@ -54,15 +54,15 @@ export default async function AppLayout({
   }
 
   return (
-    <div className="flex h-[100dvh] overflow-hidden">
+    <div className="flex h-[100dvh] flex-col overflow-hidden md:flex-row">
       <AppSidebar conversations={recent} />
-      <div className="flex min-w-0 flex-1 flex-col">
+      <div className="flex min-h-0 w-full min-w-0 flex-1 flex-col">
         {!clerkOk ? (
           <div className="border-b border-[var(--mabdaa-border)] bg-[var(--mabdaa-bg-muted)] px-4 py-2 text-xs text-[var(--mabdaa-text-muted)]">
             Clerk is not configured — UI is available for local development.
           </div>
         ) : null}
-        <div className="min-h-0 flex-1">{children}</div>
+        <div className="min-h-0 w-full flex-1">{children}</div>
       </div>
     </div>
   );

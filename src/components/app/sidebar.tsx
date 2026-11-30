@@ -225,7 +225,8 @@ export function AppSidebar({
 
   return (
     <>
-      <div className="flex h-12 shrink-0 items-center gap-1.5 border-b border-[var(--mabdaa-border-subtle)] bg-[var(--mabdaa-bg-elevated)] px-1.5 md:hidden">
+      {/* Full-width top bar on mobile — parent shell is flex-col until md */}
+      <header className="flex h-12 w-full shrink-0 items-center gap-1 border-b border-[var(--mabdaa-border-subtle)] bg-[var(--mabdaa-bg-elevated)] px-1 md:hidden">
         <Button
           type="button"
           size="icon"
@@ -240,7 +241,7 @@ export function AppSidebar({
           href="/app/chat"
           className="flex min-w-0 flex-1 items-center gap-2 overflow-hidden"
         >
-          <MabdaaLogo size={24} sizeLg={24} />
+          <MabdaaLogo size={22} sizeLg={22} />
           <span
             className="truncate text-sm font-semibold"
             style={{ fontFamily: "var(--font-display)" }}
@@ -248,9 +249,13 @@ export function AppSidebar({
             {brand.name}
           </span>
         </Link>
-        <div className="ml-auto flex shrink-0 items-center gap-0.5">
+        <div className="flex shrink-0 items-center">
           <Button size="sm" variant="ghost" className="h-10 w-10 px-0" asChild>
-            <Link href="/app/chat?temp=1" aria-label="Temporary chat" title="Temporary chat">
+            <Link
+              href="/app/chat?temp=1"
+              aria-label="Temporary chat"
+              title="Temporary chat"
+            >
               <Ghost className="h-4 w-4" />
             </Link>
           </Button>
@@ -260,7 +265,7 @@ export function AppSidebar({
             </Link>
           </Button>
         </div>
-      </div>
+      </header>
 
       <aside className="hidden h-full w-[260px] shrink-0 flex-col border-r border-[var(--mabdaa-border-subtle)] bg-[var(--mabdaa-bg-elevated)] md:flex">
         <SidebarBody
