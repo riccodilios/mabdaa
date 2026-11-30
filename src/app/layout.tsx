@@ -44,9 +44,9 @@ export const metadata: Metadata = {
   description: brand.description,
   metadataBase: new URL(brand.domain),
   icons: {
-    icon: [{ url: "/brand/mabdaa-logo.jpg", type: "image/jpeg" }],
-    apple: [{ url: "/brand/mabdaa-logo.jpg", type: "image/jpeg" }],
-    shortcut: "/brand/mabdaa-logo.jpg",
+    icon: [{ url: "/brand/mabdaa-logo.png", type: "image/png" }],
+    apple: [{ url: "/brand/mabdaa-logo.png", type: "image/png" }],
+    shortcut: "/brand/mabdaa-logo.png",
   },
 };
 

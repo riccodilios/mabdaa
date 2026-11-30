@@ -1,34 +1,46 @@
 import Image from "next/image";
 import { cn } from "@/lib/utils";
 
-export const MABDAA_LOGO_SRC = "/brand/mabdaa-logo.jpg";
+export const MABDAA_LOGO_SRC = "/brand/mabdaa-logo.png";
 
-/** Official Mabdaa mark — white organic glyph on deep navy. */
+/** Official Mabdaa mark — white glyph, transparent background. Larger on desktop. */
 export function MabdaaLogo({
   className,
   size = 28,
-  rounded = true,
+  /** Desktop (sm+) size — defaults to ~1.5× mobile. */
+  sizeLg,
   alt = "Mabdaa",
   priority = false,
 }: {
   className?: string;
   size?: number;
-  rounded?: boolean;
+  sizeLg?: number;
   alt?: string;
   priority?: boolean;
 }) {
+  const desktop = sizeLg ?? Math.round(size * 1.5);
+
   return (
-    <Image
-      src={MABDAA_LOGO_SRC}
-      alt={alt}
-      width={size}
-      height={size}
-      priority={priority}
-      className={cn(
-        "shrink-0 object-cover",
-        rounded && "rounded-[22%]",
-        className,
-      )}
-    />
+    <>
+      <Image
+        src={MABDAA_LOGO_SRC}
+        alt={alt}
+        width={size}
+        height={size}
+        priority={priority}
+        className={cn("shrink-0 object-contain sm:hidden", className)}
+        style={{ width: size, height: size }}
+      />
+      <Image
+        src={MABDAA_LOGO_SRC}
+        alt=""
+        width={desktop}
+        height={desktop}
+        priority={priority}
+        aria-hidden
+        className={cn("hidden shrink-0 object-contain sm:inline-block", className)}
+        style={{ width: desktop, height: desktop }}
+      />
+    </>
   );
 }

@@ -4,7 +4,7 @@ import { brand } from "@/lib/brand";
 export const mabdaaClerkAppearance = {
   layout: {
     logoPlacement: "inside",
-    logoImageUrl: "/brand/mabdaa-logo.jpg",
+    logoImageUrl: "/brand/mabdaa-logo.png",
     socialButtonsPlacement: "bottom",
     socialButtonsVariant: "blockButton",
     termsPageUrl: "/terms",

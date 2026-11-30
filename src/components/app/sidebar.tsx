@@ -63,7 +63,7 @@ function SidebarBody({
           onClick={onNavigate}
           className="flex min-w-0 items-center gap-2"
         >
-          <MabdaaLogo size={28} />
+          <MabdaaLogo size={28} sizeLg={40} />
           <span className="min-w-0">
             <span
               className="block truncate text-base font-semibold leading-tight"
@@ -174,7 +174,7 @@ export function AppSidebar({
           <Menu className="h-5 w-5" />
         </Button>
         <Link href="/app/chat" className="flex items-center gap-2">
-          <MabdaaLogo size={24} />
+          <MabdaaLogo size={26} sizeLg={36} />
           <span
             className="text-sm font-semibold"
             style={{ fontFamily: "var(--font-display)" }}

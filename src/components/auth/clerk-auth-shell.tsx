@@ -6,7 +6,7 @@ export function ClerkAuthShell({ children }: { children: React.ReactNode }) {
   return (
     <div className="mabdaa-grid-bg mabdaa-noise relative flex min-h-screen flex-col items-center justify-center px-4 py-10">
       <Link href="/" className="mb-8 flex items-center gap-3">
-        <MabdaaLogo size={40} priority />
+        <MabdaaLogo size={44} sizeLg={64} priority />
         <span className="flex items-baseline gap-2">
           <span
             className="text-2xl font-semibold tracking-tight"

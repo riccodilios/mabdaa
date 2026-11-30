@@ -44,7 +44,12 @@ export function MessageList({
         className="flex flex-1 flex-col items-center justify-center px-4 py-10 text-center sm:py-16"
         dir={dir}
       >
-        <MabdaaLogo size={56} priority className="mb-6 shadow-[0_0_40px_-12px_color-mix(in_oklab,var(--mabdaa-accent)_40%,transparent)]" />
+        <MabdaaLogo
+          size={64}
+          sizeLg={96}
+          priority
+          className="mb-6 drop-shadow-[0_0_28px_color-mix(in_oklab,var(--mabdaa-accent)_35%,transparent)]"
+        />
         <p
           className="max-w-lg text-2xl font-semibold tracking-tight text-[var(--mabdaa-text)] sm:text-3xl"
           style={{
@@ -88,7 +93,7 @@ export function MessageList({
                   aria-label="Mabdaa is composing"
                 />
               ) : (
-                <MabdaaLogo size={20} className="mt-0.5" />
+                <MabdaaLogo size={20} sizeLg={28} className="mt-0.5" />
               )}
             </div>
           ) : null}
