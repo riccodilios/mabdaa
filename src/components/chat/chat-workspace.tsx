@@ -9,10 +9,14 @@ export function ChatWorkspace({
   conversationId,
   initialMessages = [],
   initialModel = "",
+  displayName,
+  returning = false,
 }: {
   conversationId?: string;
   initialMessages?: UiMessage[];
   initialModel?: string;
+  displayName?: string | null;
+  returning?: boolean;
 }) {
   const router = useRouter();
   const [model, setModel] = useState(initialModel);
@@ -176,6 +180,8 @@ export function ChatWorkspace({
         <MessageList
           messages={messages}
           streaming={streaming}
+          displayName={displayName}
+          returning={returning}
           onRegenerate={
             messages.some((m) => m.role === "user")
               ? () => send("", true)

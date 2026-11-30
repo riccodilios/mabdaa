@@ -8,6 +8,8 @@ import {
 } from "next/font/google";
 import { brand } from "@/lib/brand";
 import { isClerkConfigured } from "@/lib/env";
+import { LocaleProvider } from "@/lib/i18n/locale";
+import { mabdaaClerkAppearance } from "@/lib/clerk/appearance";
 import "./globals.css";
 
 const display = Syne({
@@ -49,6 +51,7 @@ export const metadata: Metadata = {
 };
 
 function Providers({ children }: { children: React.ReactNode }) {
+  const tree = <LocaleProvider>{children}</LocaleProvider>;
   if (isClerkConfigured()) {
     return (
       <ClerkProvider
@@ -57,12 +60,13 @@ function Providers({ children }: { children: React.ReactNode }) {
         signInFallbackRedirectUrl="/app/chat"
         signUpFallbackRedirectUrl="/app/chat"
         afterSignOutUrl="/"
+        appearance={mabdaaClerkAppearance}
       >
-        {children}
+        {tree}
       </ClerkProvider>
     );
   }
-  return <>{children}</>;
+  return tree;
 }
 
 export default function RootLayout({

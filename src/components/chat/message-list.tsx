@@ -6,6 +6,11 @@ import { Button } from "@/components/ui/button";
 import { TypedText } from "@/components/ui/typed-text";
 import { StreamingText } from "./streaming-text";
 import { MabdaaLogo } from "@/components/brand/logo";
+import {
+  greetingFor,
+  useLocale,
+  welcomeSubtitle,
+} from "@/lib/i18n/locale";
 import { cn } from "@/lib/utils";
 
 export type UiMessage = {
@@ -15,43 +20,49 @@ export type UiMessage = {
   streaming?: boolean;
 };
 
-const HELLO_EN =
-  "// session.init()\n> hello, operator.\n> Mabdaa online — pick a lane, fire a prompt.\n> one key. many models. zero vendor juggling.";
-
 export function MessageList({
   messages,
   onRegenerate,
   streaming,
+  displayName,
+  returning = false,
 }: {
   messages: UiMessage[];
   onRegenerate?: () => void;
   streaming?: boolean;
+  displayName?: string | null;
+  returning?: boolean;
 }) {
+  const { locale, dir } = useLocale();
+
   if (messages.length === 0) {
+    const hello = greetingFor({ locale, displayName, returning });
+    const sub = welcomeSubtitle(locale);
+
     return (
-      <div className="flex flex-1 flex-col items-center justify-center px-4 py-10 text-center sm:py-16">
-        <div className="mb-5 overflow-hidden rounded-2xl border border-[var(--mabdaa-border)] shadow-[0_0_32px_-10px_color-mix(in_oklab,var(--mabdaa-accent)_35%,transparent)]">
-          <MabdaaLogo size={56} rounded={false} priority />
-        </div>
+      <div
+        className="flex flex-1 flex-col items-center justify-center px-4 py-10 text-center sm:py-16"
+        dir={dir}
+      >
+        <MabdaaLogo size={56} priority className="mb-6 shadow-[0_0_40px_-12px_color-mix(in_oklab,var(--mabdaa-accent)_40%,transparent)]" />
         <p
-          className="text-xs tracking-[0.22em] text-[var(--mabdaa-text-muted)] uppercase"
-          style={{ fontFamily: "var(--font-display)" }}
+          className="max-w-lg text-2xl font-semibold tracking-tight text-[var(--mabdaa-text)] sm:text-3xl"
+          style={{
+            fontFamily:
+              locale === "ar" ? "var(--font-arabic)" : "var(--font-display)",
+          }}
+          lang={locale}
         >
-          Mabdaa · مبدأ
+          <TypedText text={hello} speedMs={22} startDelayMs={120} />
         </p>
-        <div
-          className="mt-6 max-w-md rounded-[14px] border border-[var(--mabdaa-border)] bg-[var(--mabdaa-bg-elevated)] px-4 py-4 text-left font-mono text-[13px] leading-relaxed text-[var(--mabdaa-text)] sm:px-5"
-          dir="ltr"
-        >
-          <TypedText text={HELLO_EN} speedMs={14} startDelayMs={180} />
-        </div>
         <p
-          className="mt-4 max-w-sm text-sm text-[var(--mabdaa-text-muted)]"
-          lang="ar"
-          dir="rtl"
-          style={{ fontFamily: "var(--font-arabic)" }}
+          className="mt-3 max-w-md text-sm text-[var(--mabdaa-text-muted)] sm:text-base"
+          style={{
+            fontFamily: locale === "ar" ? "var(--font-arabic)" : undefined,
+          }}
+          lang={locale}
         >
-          أهلاً بك — ابدأ محادثة جديدة الآن.
+          {sub}
         </p>
       </div>
     );

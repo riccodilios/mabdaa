@@ -13,7 +13,12 @@ export default async function ChatPage({ params }: Props) {
   const db = tryGetDb();
 
   if (!db || !session?.user) {
-    return <ChatWorkspace conversationId={id} />;
+    return (
+      <ChatWorkspace
+        conversationId={id}
+        displayName={session?.user?.displayName ?? null}
+      />
+    );
   }
 
   const [conv] = await db
@@ -35,6 +40,8 @@ export default async function ChatPage({ params }: Props) {
   return (
     <ChatWorkspace
       conversationId={id}
+      displayName={session.user.displayName ?? null}
+      returning
       initialModel={conv.modelId ?? ""}
       initialMessages={msgs
         .filter((m) => m.role === "user" || m.role === "assistant")
