@@ -175,6 +175,29 @@ body {
   color: var(--mabdaa-text);
 }
 
+.prose-mabdaa > :first-child {
+  margin-top: 0;
+}
+
+.prose-mabdaa > :last-child {
+  margin-bottom: 0;
+}
+
+.prose-mabdaa p {
+  margin: 0.55em 0;
+}
+
+.prose-mabdaa p:first-child {
+  margin-top: 0;
+}
+
+/* Clerk Development mode badge (hashed class + orange footer link fallback) */
+.cl-internal-b3fm6y,
+.cl-footer a[href*="clerk.com"][style*="rgb(255"],
+.cl-card .cl-footer > div:has(> a[href*="clerk.com/docs"]) {
+  display: none !important;
+}
+
 .prose-mabdaa pre {
   background: var(--mabdaa-bg-muted);
   border: 1px solid var(--mabdaa-border);

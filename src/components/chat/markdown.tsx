@@ -51,7 +51,7 @@ export function Markdown({
   className?: string;
 }) {
   return (
-    <div className={cn("prose-mabdaa text-sm", className)}>
+    <div className={cn("prose-mabdaa text-sm sm:text-base", className)}>
       <ReactMarkdown
         remarkPlugins={[remarkGfm, remarkMath]}
         rehypePlugins={[rehypeKatex]}

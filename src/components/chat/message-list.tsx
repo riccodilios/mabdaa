@@ -89,16 +89,16 @@ export function MessageList({
           )}
         >
           {m.role === "assistant" ? (
-            <div className="mt-1 hidden shrink-0 sm:block">
+            <div className="mt-0.5 hidden shrink-0 sm:block">
               {m.streaming || (streaming && idx === messages.length - 1) ? (
                 <ThinkingOrb
                   state="composing"
-                  size={20}
+                  size={28}
                   theme="dark"
                   aria-label="Mabdaa is composing"
                 />
               ) : (
-                <MabdaaLogo size={20} sizeLg={28} className="mt-0.5" />
+                <MabdaaLogo size={24} sizeLg={32} className="mt-0.5" />
               )}
             </div>
           ) : null}
@@ -106,7 +106,7 @@ export function MessageList({
             className={cn(
               "max-w-[92%] sm:max-w-[85%]",
               m.role === "user"
-                ? "rounded-2xl bg-[var(--mabdaa-bg-muted)] px-3.5 py-2.5 text-sm sm:px-4 sm:py-3"
+                ? "rounded-2xl bg-[var(--mabdaa-bg-muted)] px-3.5 py-2.5 text-sm sm:px-4 sm:py-3 sm:text-base"
                 : "w-full min-w-0",
             )}
           >
@@ -114,7 +114,7 @@ export function MessageList({
               <>
                 {m.streaming && !m.content ? (
                   <div className="flex items-center gap-3 py-1 sm:hidden">
-                    <ThinkingOrb state="composing" size={20} theme="dark" />
+                    <ThinkingOrb state="composing" size={22} theme="dark" />
                     <span className="text-xs text-[var(--mabdaa-text-muted)]">
                       Thinking…
                     </span>
