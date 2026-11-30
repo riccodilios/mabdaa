@@ -1,17 +1,19 @@
 import { MarketingShell } from "@/components/marketing/marketing-shell";
-import { syncModelsFromBackends } from "@/lib/gateway";
+import { listEnabledModels } from "@/lib/gateway";
 import { brand } from "@/lib/brand";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
 
-export const dynamic = "force-dynamic";
+export const revalidate = 120;
 
 export default async function ModelsPage() {
   let count: number = brand.modelBenchmarkFloor;
   let error: string | null = null;
   try {
-    const models = await syncModelsFromBackends();
-    if (models.length > 0) count = models.length;
+    const models = await listEnabledModels();
+    if (models.length > 0) {
+      count = Math.max(brand.modelBenchmarkFloor, models.length);
+    }
   } catch (e) {
     error = e instanceof Error ? e.message : "Failed to load capacity";
   }

@@ -26,32 +26,37 @@ export function MessageList({
   streaming,
   displayName,
   returning = false,
+  temporary = false,
 }: {
   messages: UiMessage[];
   onRegenerate?: () => void;
   streaming?: boolean;
   displayName?: string | null;
   returning?: boolean;
+  temporary?: boolean;
 }) {
   const { locale, dir } = useLocale();
 
   if (messages.length === 0) {
-    const hello = greetingFor({ locale, displayName, returning });
-    const sub = welcomeSubtitle(locale);
+    const hello = temporary
+      ? locale === "ar"
+        ? "محادثة مؤقتة"
+        : "Temporary chat"
+      : greetingFor({ locale, displayName, returning });
+    const sub = temporary
+      ? locale === "ar"
+        ? "لن تُحفظ هذه المحادثة في السجل."
+        : "This conversation won’t be saved to your history."
+      : welcomeSubtitle(locale);
 
     return (
       <div
-        className="flex flex-1 flex-col items-center justify-center px-4 py-10 text-center sm:py-16"
+        className="flex flex-1 flex-col items-center justify-center px-4 py-8 text-center sm:py-16"
         dir={dir}
       >
-        <MabdaaLogo
-          size={64}
-          sizeLg={96}
-          priority
-          className="mb-6 drop-shadow-[0_0_28px_color-mix(in_oklab,var(--mabdaa-accent)_35%,transparent)]"
-        />
+        <MabdaaLogo size={56} sizeLg={88} priority className="mb-5 sm:mb-6" />
         <p
-          className="max-w-lg text-2xl font-semibold tracking-tight text-[var(--mabdaa-text)] sm:text-3xl"
+          className="max-w-lg text-xl font-semibold tracking-tight text-[var(--mabdaa-text)] sm:text-3xl"
           style={{
             fontFamily:
               locale === "ar" ? "var(--font-arabic)" : "var(--font-display)",
@@ -61,7 +66,7 @@ export function MessageList({
           <TypedText text={hello} speedMs={22} startDelayMs={120} />
         </p>
         <p
-          className="mt-3 max-w-md text-sm text-[var(--mabdaa-text-muted)] sm:text-base"
+          className="mt-2 max-w-md px-2 text-sm text-[var(--mabdaa-text-muted)] sm:mt-3 sm:text-base"
           style={{
             fontFamily: locale === "ar" ? "var(--font-arabic)" : undefined,
           }}

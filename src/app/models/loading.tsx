@@ -1,5 +1,11 @@
 import { PageLoader } from "@/components/ui/page-loader";
 
 export default function ModelsLoading() {
-  return <PageLoader label="Measuring capacity…" state="shaping" />;
+  return (
+    <PageLoader
+      label="Loading models…"
+      variant="models"
+      className="min-h-screen"
+    />
+  );
 }

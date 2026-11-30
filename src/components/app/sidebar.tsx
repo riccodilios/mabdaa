@@ -6,6 +6,7 @@ import { useEffect, useState } from "react";
 import {
   BarChart3,
   FolderKanban,
+  Ghost,
   KeyRound,
   Menu,
   MessageSquarePlus,
@@ -20,6 +21,13 @@ import { Button } from "@/components/ui/button";
 
 const nav = [
   { href: "/app/chat", label: "New chat", icon: MessageSquarePlus },
+  {
+    href: "/app/chat?temp=1",
+    label: "Temporary chat",
+    icon: Ghost,
+    match: (pathname: string, search: string) =>
+      pathname === "/app/chat" && search.includes("temp=1"),
+  },
   { href: "/app/projects", label: "Projects", icon: FolderKanban },
   { href: "/app/usage", label: "Usage", icon: BarChart3 },
   { href: "/app/developers/keys", label: "API keys", icon: KeyRound },
@@ -38,6 +46,11 @@ function SidebarBody({
   const pathname = usePathname();
   const router = useRouter();
   const [busyId, setBusyId] = useState<string | null>(null);
+  const [search, setSearch] = useState("");
+
+  useEffect(() => {
+    setSearch(typeof window !== "undefined" ? window.location.search : "");
+  }, [pathname]);
 
   const deleteConversation = async (id: string) => {
     if (busyId) return;
@@ -86,8 +99,11 @@ function SidebarBody({
       <nav className="space-y-0.5 p-2">
         {nav.map((item) => {
           const Icon = item.icon;
-          const active =
-            pathname === item.href || pathname.startsWith(item.href + "/");
+          const active = item.match
+            ? item.match(pathname, search)
+            : item.href === "/app/chat"
+              ? pathname === "/app/chat" && !search.includes("temp=1")
+              : pathname === item.href || pathname.startsWith(item.href + "/");
           return (
             <Link
               key={item.href}
@@ -154,37 +170,92 @@ export function AppSidebar({
   conversations?: Array<{ id: string; title: string }>;
 }) {
   const [open, setOpen] = useState(false);
+  const [drawerVisible, setDrawerVisible] = useState(false);
+  const [drawerEntered, setDrawerEntered] = useState(false);
   const [items, setItems] = useState(conversations);
 
   useEffect(() => {
     setItems(conversations);
   }, [conversations]);
 
+  useEffect(() => {
+    const onUpsert = (e: Event) => {
+      const detail = (e as CustomEvent<{ id: string; title: string }>).detail;
+      if (!detail?.id) return;
+      setItems((prev) => {
+        if (prev.some((c) => c.id === detail.id)) {
+          return prev.map((c) =>
+            c.id === detail.id ? { ...c, title: detail.title } : c,
+          );
+        }
+        return [{ id: detail.id, title: detail.title }, ...prev];
+      });
+    };
+    window.addEventListener("mabdaa:conversation-upsert", onUpsert);
+    return () =>
+      window.removeEventListener("mabdaa:conversation-upsert", onUpsert);
+  }, []);
+
+  useEffect(() => {
+    if (open) {
+      setDrawerVisible(true);
+      const id = requestAnimationFrame(() => {
+        requestAnimationFrame(() => setDrawerEntered(true));
+      });
+      return () => cancelAnimationFrame(id);
+    }
+    setDrawerEntered(false);
+    const t = window.setTimeout(() => setDrawerVisible(false), 280);
+    return () => window.clearTimeout(t);
+  }, [open]);
+
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setOpen(false);
+    };
+    window.addEventListener("keydown", onKey);
+    const prev = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => {
+      window.removeEventListener("keydown", onKey);
+      document.body.style.overflow = prev;
+    };
+  }, [open]);
+
   return (
     <>
-      <div className="flex h-12 shrink-0 items-center gap-2 border-b border-[var(--mabdaa-border-subtle)] bg-[var(--mabdaa-bg-elevated)] px-2 md:hidden">
+      <div className="flex h-12 shrink-0 items-center gap-1.5 border-b border-[var(--mabdaa-border-subtle)] bg-[var(--mabdaa-bg-elevated)] px-1.5 md:hidden">
         <Button
           type="button"
           size="icon"
           variant="ghost"
-          className="h-10 w-10"
+          className="h-10 w-10 shrink-0"
           onClick={() => setOpen(true)}
           aria-label="Open menu"
         >
           <Menu className="h-5 w-5" />
         </Button>
-        <Link href="/app/chat" className="flex items-center gap-2">
-          <MabdaaLogo size={26} sizeLg={36} />
+        <Link
+          href="/app/chat"
+          className="flex min-w-0 flex-1 items-center gap-2 overflow-hidden"
+        >
+          <MabdaaLogo size={24} sizeLg={24} />
           <span
-            className="text-sm font-semibold"
+            className="truncate text-sm font-semibold"
             style={{ fontFamily: "var(--font-display)" }}
           >
             {brand.name}
           </span>
         </Link>
-        <div className="ml-auto">
-          <Button size="sm" variant="ghost" asChild>
-            <Link href="/app/chat" aria-label="New chat">
+        <div className="ml-auto flex shrink-0 items-center gap-0.5">
+          <Button size="sm" variant="ghost" className="h-10 w-10 px-0" asChild>
+            <Link href="/app/chat?temp=1" aria-label="Temporary chat" title="Temporary chat">
+              <Ghost className="h-4 w-4" />
+            </Link>
+          </Button>
+          <Button size="sm" variant="ghost" className="h-10 w-10 px-0" asChild>
+            <Link href="/app/chat" aria-label="New chat" title="New chat">
               <MessageSquarePlus className="h-4 w-4" />
             </Link>
           </Button>
@@ -198,15 +269,25 @@ export function AppSidebar({
         />
       </aside>
 
-      {open ? (
-        <div className="fixed inset-0 z-50 md:hidden">
+      {drawerVisible ? (
+        <div className="fixed inset-0 z-50 md:hidden" aria-modal="true" role="dialog">
           <button
             type="button"
-            className="absolute inset-0 bg-black/55"
+            className={cn(
+              "absolute inset-0 bg-black/55 transition-opacity ease-out",
+              drawerEntered ? "opacity-100" : "opacity-0",
+            )}
+            style={{ transitionDuration: "280ms" }}
             aria-label="Close menu"
             onClick={() => setOpen(false)}
           />
-          <aside className="absolute inset-y-0 left-0 flex w-[min(300px,88vw)] flex-col bg-[var(--mabdaa-bg-elevated)] shadow-2xl">
+          <aside
+            className={cn(
+              "absolute inset-y-0 left-0 flex w-[min(300px,88vw)] flex-col bg-[var(--mabdaa-bg-elevated)] shadow-2xl transition-transform ease-out will-change-transform",
+              drawerEntered ? "translate-x-0" : "-translate-x-full",
+            )}
+            style={{ transitionDuration: "280ms" }}
+          >
             <div className="absolute right-2 top-2 z-10">
               <Button
                 type="button"

@@ -4,9 +4,10 @@ import { SiteHeader } from "@/components/marketing/site-header";
 import { SiteFooter } from "@/components/marketing/site-footer";
 import { Button } from "@/components/ui/button";
 import { MabdaaLogo } from "@/components/brand/logo";
-import { syncModelsFromBackends } from "@/lib/gateway";
+import { listEnabledModels } from "@/lib/gateway";
 
-export const dynamic = "force-dynamic";
+/** Avoid force-dynamic sync storms — count from DB/cache, revalidate often. */
+export const revalidate = 120;
 
 const faqs = [
   {
@@ -49,8 +50,10 @@ const useCases = [
 export default async function HomePage() {
   let modelCount: number = brand.modelBenchmarkFloor;
   try {
-    const models = await syncModelsFromBackends();
-    if (models.length > 0) modelCount = models.length;
+    const models = await listEnabledModels();
+    if (models.length > 0) {
+      modelCount = Math.max(brand.modelBenchmarkFloor, models.length);
+    }
   } catch {
     // keep floor
   }

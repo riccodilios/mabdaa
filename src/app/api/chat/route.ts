@@ -25,6 +25,8 @@ const bodySchema = z.object({
     )
     .min(1),
   stream: z.boolean().optional().default(true),
+  /** Skip DB persistence (incognito / temporary chat). */
+  temporary: z.boolean().optional().default(false),
 });
 
 export async function POST(req: Request) {
@@ -49,11 +51,18 @@ export async function POST(req: Request) {
     const auth = devAuth
       ? { ...devAuth, source: "chat" as const }
       : sessionToGatewayAuth(session!, "chat");
-    const { model, messages: msgs, stream, conversationId } = parsed.data;
+    const {
+      model,
+      messages: msgs,
+      stream,
+      conversationId,
+      temporary,
+    } = parsed.data;
 
-    // Persist user message when DB + conversation available
-    const db = tryGetDb();
-    let convId = conversationId ?? null;
+    // Persist user message when DB + conversation available (skip temporary)
+    const db = temporary ? null : tryGetDb();
+    let convId = temporary ? null : (conversationId ?? null);
+    let convTitle: string | undefined;
 
     const sessionUser = session?.user ?? null;
 
@@ -62,6 +71,7 @@ export async function POST(req: Request) {
         const title =
           msgs.find((m) => m.role === "user")?.content.slice(0, 80) ??
           "New conversation";
+        convTitle = title;
         const [conv] = await db
           .insert(conversations)
           .values({
@@ -145,7 +155,7 @@ export async function POST(req: Request) {
         };
 
         try {
-          if (convId) send("conversation", { id: convId });
+          if (convId) send("conversation", { id: convId, title: convTitle });
 
           const gen = gatewayStreamChatCompletion({
             auth,

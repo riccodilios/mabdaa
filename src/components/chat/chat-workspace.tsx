@@ -1,7 +1,6 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { useRouter } from "next/navigation";
 import { Composer } from "./composer";
 import { MessageList, type UiMessage } from "./message-list";
 
@@ -11,14 +10,16 @@ export function ChatWorkspace({
   initialModel = "",
   displayName,
   returning = false,
+  temporary = false,
 }: {
   conversationId?: string;
   initialMessages?: UiMessage[];
   initialModel?: string;
   displayName?: string | null;
   returning?: boolean;
+  /** Ephemeral session — not saved to history. */
+  temporary?: boolean;
 }) {
-  const router = useRouter();
   const [model, setModel] = useState(initialModel);
   const [messages, setMessages] = useState<UiMessage[]>(initialMessages);
   const [streaming, setStreaming] = useState(false);
@@ -72,9 +73,10 @@ export function ChatWorkspace({
           headers: { "Content-Type": "application/json" },
           signal: controller.signal,
           body: JSON.stringify({
-            conversationId: convIdRef.current,
+            conversationId: temporary ? null : convIdRef.current,
             model: model || "mabdaa/auto",
             stream: true,
+            temporary: temporary || undefined,
             messages: nextMessages
               .filter((m) => m.role === "user" || m.role === "assistant")
               .map((m) => ({ role: m.role, content: m.content })),
@@ -92,6 +94,7 @@ export function ChatWorkspace({
         const decoder = new TextDecoder();
         let buffer = "";
         let eventName = "message";
+        let createdTitle: string | undefined;
 
         while (true) {
           const { done, value } = await reader.read();
@@ -108,10 +111,17 @@ export function ChatWorkspace({
             if (!line.startsWith("data:")) continue;
             const data = JSON.parse(line.slice(5).trim());
 
-            if (eventName === "conversation" && data.id) {
+            if (eventName === "conversation" && data.id && !temporary) {
               convIdRef.current = data.id;
-              if (!conversationId) {
-                router.replace(`/app/chat/${data.id}`);
+              createdTitle =
+                typeof data.title === "string" ? data.title : createdTitle;
+              // Soft URL update — never remount the workspace mid-stream.
+              if (!conversationId && typeof window !== "undefined") {
+                window.history.replaceState(
+                  window.history.state,
+                  "",
+                  `/app/chat/${data.id}`,
+                );
               }
             }
             if (eventName === "token" && data.content) {
@@ -138,6 +148,22 @@ export function ChatWorkspace({
                     : m,
                 ),
               );
+              if (!temporary && convIdRef.current && !conversationId) {
+                window.dispatchEvent(
+                  new CustomEvent("mabdaa:conversation-upsert", {
+                    detail: {
+                      id: convIdRef.current,
+                      title:
+                        createdTitle ??
+                        nextMessages.find((m) => m.role === "user")?.content.slice(
+                          0,
+                          80,
+                        ) ??
+                        "New conversation",
+                    },
+                  }),
+                );
+              }
             }
           }
         }
@@ -171,17 +197,23 @@ export function ChatWorkspace({
         abortRef.current = null;
       }
     },
-    [messages, model, conversationId, router],
+    [messages, model, conversationId, temporary],
   );
 
   return (
     <div className="flex h-full min-h-0 flex-col">
+      {temporary ? (
+        <div className="shrink-0 border-b border-[var(--mabdaa-border-subtle)] bg-[var(--mabdaa-bg-muted)] px-3 py-2 text-center text-[11px] text-[var(--mabdaa-text-muted)] sm:text-xs">
+          Temporary chat — this conversation won’t be saved.
+        </div>
+      ) : null}
       <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
         <MessageList
           messages={messages}
           streaming={streaming}
           displayName={displayName}
           returning={returning}
+          temporary={temporary}
           onRegenerate={
             messages.some((m) => m.role === "user")
               ? () => send("", true)

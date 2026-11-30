@@ -42,9 +42,9 @@ export function Composer({
   };
 
   return (
-    <div className="safe-bottom border-t border-[var(--mabdaa-border-subtle)] bg-[color-mix(in_oklab,var(--mabdaa-bg)_92%,transparent)] p-2 backdrop-blur-md sm:p-4">
+    <div className="safe-bottom border-t border-[var(--mabdaa-border-subtle)] bg-[color-mix(in_oklab,var(--mabdaa-bg)_92%,transparent)] px-2 pb-2 pt-2 backdrop-blur-md sm:p-4">
       <div className="mx-auto max-w-3xl">
-        <div className="mb-2 flex items-center justify-between gap-2 px-0.5">
+        <div className="mb-1.5 flex items-center justify-between gap-2 px-0.5 sm:mb-2">
           <ModelSelector value={model} onChange={onModelChange} />
           {streaming ? (
             <span className="flex items-center gap-1.5 text-xs text-[var(--mabdaa-text-muted)]">
@@ -59,7 +59,7 @@ export function Composer({
         </div>
         <div
           className={cn(
-            "flex items-end gap-2 rounded-2xl border border-[var(--mabdaa-border)] bg-[var(--mabdaa-bg-elevated)] p-2",
+            "flex items-end gap-1.5 rounded-2xl border border-[var(--mabdaa-border)] bg-[var(--mabdaa-bg-elevated)] p-1.5 sm:gap-2 sm:p-2",
             "focus-within:border-[var(--mabdaa-accent)] focus-within:ring-1 focus-within:ring-[var(--mabdaa-accent)]",
           )}
         >
@@ -69,7 +69,7 @@ export function Composer({
             onChange={(e) => setText(e.target.value)}
             placeholder="Message Mabdaa…"
             rows={1}
-            className="max-h-40 min-h-[44px] flex-1 resize-none border-0 bg-transparent px-2 py-2.5 text-base leading-snug focus-visible:ring-0 sm:text-sm"
+            className="max-h-36 min-h-[44px] flex-1 resize-none border-0 bg-transparent px-2 py-2.5 text-[16px] leading-snug focus-visible:ring-0 sm:max-h-40 sm:text-sm"
             onKeyDown={(e) => {
               if (e.key === "Enter" && !e.shiftKey) {
                 e.preventDefault();
