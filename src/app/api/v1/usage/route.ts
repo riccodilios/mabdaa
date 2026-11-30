@@ -1,5 +1,6 @@
 import { authenticateApiKey } from "@/lib/auth/api-key-auth";
 import { requireSession, sessionToGatewayAuth } from "@/lib/auth/session";
+import { getEnv } from "@/lib/env";
 import {
   aggregateUsage,
   getUserQuotaSummary,
@@ -26,6 +27,7 @@ async function resolveAuth(req: Request) {
 export async function GET(req: Request) {
   try {
     const auth = await resolveAuth(req);
+    const unlimited = !getEnv().MABDAA_ENFORCE_USER_QUOTAS;
     const [summary, quota] = await Promise.all([
       aggregateUsage(auth.userId),
       getUserQuotaSummary(auth.userId),
@@ -37,16 +39,21 @@ export async function GET(req: Request) {
       totals: summary,
       quota: quota
         ? {
+            unlimited,
             daily_tokens_used: quota.dailyTokensUsed,
-            daily_token_limit: quota.dailyTokenLimit,
             monthly_tokens_used: quota.monthlyTokensUsed,
-            monthly_token_limit: quota.monthlyTokenLimit,
             daily_requests_used: quota.dailyRequestsUsed,
-            daily_request_limit: quota.dailyRequestLimit,
             monthly_requests_used: quota.monthlyRequestsUsed,
-            monthly_request_limit: quota.monthlyRequestLimit,
-            daily_reset_at: quota.dailyResetAt,
-            monthly_reset_at: quota.monthlyResetAt,
+            ...(unlimited
+              ? {}
+              : {
+                  daily_token_limit: quota.dailyTokenLimit,
+                  monthly_token_limit: quota.monthlyTokenLimit,
+                  daily_request_limit: quota.dailyRequestLimit,
+                  monthly_request_limit: quota.monthlyRequestLimit,
+                  daily_reset_at: quota.dailyResetAt,
+                  monthly_reset_at: quota.monthlyResetAt,
+                }),
           }
         : null,
     });

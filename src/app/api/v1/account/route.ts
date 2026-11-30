@@ -1,6 +1,7 @@
 import { authenticateApiKey } from "@/lib/auth/api-key-auth";
 import { requireSession, sessionToGatewayAuth } from "@/lib/auth/session";
 import { getUserById } from "@/lib/auth/users";
+import { getEnv } from "@/lib/env";
 import { getUserQuotaSummary, toOpenAIError, GatewayError } from "@/lib/gateway";
 
 export const runtime = "nodejs";
@@ -24,32 +25,36 @@ export async function GET(req: Request) {
     const auth = await resolveAuth(req);
     const user = await getUserById(auth.userId);
     const quota = await getUserQuotaSummary(auth.userId);
+    const unlimited = !getEnv().MABDAA_ENFORCE_USER_QUOTAS;
 
     return Response.json({
       object: "mabdaa.account",
       id: auth.userId,
       email: user?.email ?? null,
-      plan: user?.plan ?? auth.plan,
+      plan: "free",
       role: user?.role ?? auth.role,
       status: user?.status ?? "active",
+      billing: { mode: "free_open_source", metered: false },
       quota: quota
         ? {
-            daily_tokens_remaining: Math.max(
-              0,
-              quota.dailyTokenLimit - quota.dailyTokensUsed,
-            ),
-            monthly_tokens_remaining: Math.max(
-              0,
-              quota.monthlyTokenLimit - quota.monthlyTokensUsed,
-            ),
-            daily_requests_remaining: Math.max(
-              0,
-              quota.dailyRequestLimit - quota.dailyRequestsUsed,
-            ),
-            monthly_requests_remaining: Math.max(
-              0,
-              quota.monthlyRequestLimit - quota.monthlyRequestsUsed,
-            ),
+            unlimited,
+            daily_tokens_used: quota.dailyTokensUsed,
+            monthly_tokens_used: quota.monthlyTokensUsed,
+            daily_tokens_remaining: unlimited
+              ? null
+              : Math.max(0, quota.dailyTokenLimit - quota.dailyTokensUsed),
+            monthly_tokens_remaining: unlimited
+              ? null
+              : Math.max(0, quota.monthlyTokenLimit - quota.monthlyTokensUsed),
+            daily_requests_remaining: unlimited
+              ? null
+              : Math.max(0, quota.dailyRequestLimit - quota.dailyRequestsUsed),
+            monthly_requests_remaining: unlimited
+              ? null
+              : Math.max(
+                  0,
+                  quota.monthlyRequestLimit - quota.monthlyRequestsUsed,
+                ),
           }
         : null,
     });
