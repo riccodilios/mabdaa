@@ -21,13 +21,6 @@ import { Button } from "@/components/ui/button";
 
 const nav = [
   { href: "/app/chat", label: "New chat", icon: MessageSquarePlus },
-  {
-    href: "/app/chat?temp=1",
-    label: "Temporary chat",
-    icon: Ghost,
-    match: (pathname: string, search: string) =>
-      pathname === "/app/chat" && search.includes("temp=1"),
-  },
   { href: "/app/projects", label: "Projects", icon: FolderKanban },
   { href: "/app/usage", label: "Usage", icon: BarChart3 },
   { href: "/app/developers/keys", label: "API keys", icon: KeyRound },
@@ -46,11 +39,6 @@ function SidebarBody({
   const pathname = usePathname();
   const router = useRouter();
   const [busyId, setBusyId] = useState<string | null>(null);
-  const [search, setSearch] = useState("");
-
-  useEffect(() => {
-    setSearch(typeof window !== "undefined" ? window.location.search : "");
-  }, [pathname]);
 
   const deleteConversation = async (id: string) => {
     if (busyId) return;
@@ -99,11 +87,8 @@ function SidebarBody({
       <nav className="space-y-0.5 p-2">
         {nav.map((item) => {
           const Icon = item.icon;
-          const active = item.match
-            ? item.match(pathname, search)
-            : item.href === "/app/chat"
-              ? pathname === "/app/chat" && !search.includes("temp=1")
-              : pathname === item.href || pathname.startsWith(item.href + "/");
+          const active =
+            pathname === item.href || pathname.startsWith(item.href + "/");
           return (
             <Link
               key={item.href}

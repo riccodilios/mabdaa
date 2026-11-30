@@ -1,8 +1,12 @@
 "use client";
 
+import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { Ghost, MessageSquarePlus } from "lucide-react";
+import { Button } from "@/components/ui/button";
 import { Composer } from "./composer";
 import { MessageList, type UiMessage } from "./message-list";
+import { cn } from "@/lib/utils";
 
 export function ChatWorkspace({
   conversationId,
@@ -202,6 +206,29 @@ export function ChatWorkspace({
 
   return (
     <div className="flex h-full min-h-0 w-full flex-col">
+      {/* Desktop top-right actions (mobile already has these in the app header) */}
+      <div className="hidden h-12 shrink-0 items-center justify-end gap-0.5 border-b border-[var(--mabdaa-border-subtle)] px-3 md:flex">
+        <Button
+          size="sm"
+          variant="ghost"
+          className={cn(
+            "h-9 gap-2 px-2.5",
+            temporary && "bg-[var(--mabdaa-bg-muted)] text-[var(--mabdaa-text)]",
+          )}
+          asChild
+        >
+          <Link href="/app/chat?temp=1" title="Temporary chat">
+            <Ghost className="h-4 w-4" />
+            <span className="text-sm">Temporary</span>
+          </Link>
+        </Button>
+        <Button size="sm" variant="ghost" className="h-9 gap-2 px-2.5" asChild>
+          <Link href="/app/chat" title="New chat">
+            <MessageSquarePlus className="h-4 w-4" />
+            <span className="text-sm">New chat</span>
+          </Link>
+        </Button>
+      </div>
       {temporary ? (
         <div className="shrink-0 border-b border-[var(--mabdaa-border-subtle)] bg-[var(--mabdaa-bg-muted)] px-3 py-2 text-center text-[11px] text-[var(--mabdaa-text-muted)] sm:text-xs">
           Temporary chat — this conversation won’t be saved.

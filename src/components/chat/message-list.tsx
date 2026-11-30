@@ -85,11 +85,16 @@ export function MessageList({
           key={m.id}
           className={cn(
             "group animate-mabdaa-fade-up",
-            m.role === "user" ? "flex justify-end" : "flex justify-start gap-3",
+            m.role === "user"
+              ? "flex justify-end"
+              : "flex items-start justify-start gap-3",
           )}
         >
           {m.role === "assistant" ? (
-            <div className="mt-0.5 hidden shrink-0 sm:block">
+            <div
+              className="hidden h-[1.7em] w-8 shrink-0 items-center justify-center text-sm sm:flex sm:w-9 sm:text-base"
+              aria-hidden={!(m.streaming || (streaming && idx === messages.length - 1))}
+            >
               {m.streaming || (streaming && idx === messages.length - 1) ? (
                 <ThinkingOrb
                   state="composing"
@@ -98,7 +103,7 @@ export function MessageList({
                   aria-label="Mabdaa is composing"
                 />
               ) : (
-                <MabdaaLogo size={24} sizeLg={32} className="mt-0.5" />
+                <MabdaaLogo size={28} sizeLg={32} />
               )}
             </div>
           ) : null}
@@ -107,7 +112,7 @@ export function MessageList({
               "max-w-[92%] sm:max-w-[85%]",
               m.role === "user"
                 ? "rounded-2xl bg-[var(--mabdaa-bg-muted)] px-3.5 py-2.5 text-sm sm:px-4 sm:py-3 sm:text-base"
-                : "w-full min-w-0",
+                : "min-w-0 flex-1 pt-[0.15em]",
             )}
           >
             {m.role === "assistant" ? (
