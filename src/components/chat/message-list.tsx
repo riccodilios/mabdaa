@@ -93,7 +93,7 @@ export function MessageList({
               {m.streaming || (streaming && idx === messages.length - 1) ? (
                 <ThinkingOrb
                   state="composing"
-                  size={28}
+                  size={32}
                   theme="dark"
                   aria-label="Mabdaa is composing"
                 />
@@ -114,7 +114,7 @@ export function MessageList({
               <>
                 {m.streaming && !m.content ? (
                   <div className="flex items-center gap-3 py-1 sm:hidden">
-                    <ThinkingOrb state="composing" size={22} theme="dark" />
+                    <ThinkingOrb state="composing" size={20} theme="dark" />
                     <span className="text-xs text-[var(--mabdaa-text-muted)]">
                       Thinking…
                     </span>
