@@ -11,7 +11,7 @@ export const brand = {
   heroSubhead:
     "Chat, route, and integrate dozens of live models through one Mabdaa key — built for builders who want inference without juggling vendor accounts.",
   description:
-    "Mabdaa is your free API key for AI-powered products: one OpenAI-compatible endpoint, a mobile-ready chat workspace, and a live multi-model catalogue.",
+    "Mabdaa is a free, open-source API key for AI-powered products: one OpenAI-compatible endpoint, a mobile-ready chat workspace, and a live multi-model catalogue — no paid plans.",
   /** Live ready-model headline for marketing (synced from FreeLLMAPI). */
   modelBenchmarkFloor: 40,
   domain: process.env.NEXT_PUBLIC_APP_URL ?? "http://localhost:3000",

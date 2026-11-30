@@ -46,16 +46,24 @@ const envSchema = z.object({
   FILE_STORAGE_DIR: z.string().default("./uploads"),
   FILE_MAX_SIZE_BYTES: z.coerce.number().default(10 * 1024 * 1024),
 
-  // Quotas (defaults sized for Netlify Free credits + Groq free RPD)
-  DEFAULT_DAILY_TOKEN_LIMIT: z.coerce.number().default(50_000),
-  DEFAULT_MONTHLY_TOKEN_LIMIT: z.coerce.number().default(500_000),
-  DEFAULT_DAILY_REQUEST_LIMIT: z.coerce.number().default(50),
-  DEFAULT_MONTHLY_REQUEST_LIMIT: z.coerce.number().default(1_000),
-  DEFAULT_RATE_LIMIT_RPM: z.coerce.number().default(10),
+  // Quotas — Mabdaa is free/open-source; enforcement off by default (stats still recorded)
+  MABDAA_ENFORCE_USER_QUOTAS: z
+    .enum(["true", "false"])
+    .default("false")
+    .transform((v) => v === "true"),
+  MABDAA_ENFORCE_GLOBAL_QUOTAS: z
+    .enum(["true", "false"])
+    .default("false")
+    .transform((v) => v === "true"),
+  DEFAULT_DAILY_TOKEN_LIMIT: z.coerce.number().default(2_000_000_000),
+  DEFAULT_MONTHLY_TOKEN_LIMIT: z.coerce.number().default(2_000_000_000),
+  DEFAULT_DAILY_REQUEST_LIMIT: z.coerce.number().default(2_000_000),
+  DEFAULT_MONTHLY_REQUEST_LIMIT: z.coerce.number().default(2_000_000),
+  DEFAULT_RATE_LIMIT_RPM: z.coerce.number().default(120),
 
-  // Platform-wide fail-closed caps (Neon-backed)
-  MABDAA_GLOBAL_DAILY_REQUEST_LIMIT: z.coerce.number().default(2_000),
-  MABDAA_GLOBAL_DAILY_TOKEN_LIMIT: z.coerce.number().default(500_000),
+  // Platform-wide caps (only when MABDAA_ENFORCE_GLOBAL_QUOTAS=true)
+  MABDAA_GLOBAL_DAILY_REQUEST_LIMIT: z.coerce.number().default(2_000_000),
+  MABDAA_GLOBAL_DAILY_TOKEN_LIMIT: z.coerce.number().default(2_000_000_000),
 
   // Admin bootstrap (comma-separated Clerk user IDs)
   MABDAA_SUPER_ADMIN_CLERK_IDS: z.string().optional(),

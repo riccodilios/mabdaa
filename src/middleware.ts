@@ -5,7 +5,7 @@ import type { NextRequest } from "next/server";
 const isPublicRoute = createRouteMatcher([
   "/",
   "/models(.*)",
-  "/pricing(.*)",
+  "/pricing(.*)", // redirects home — keep public
   "/developers(.*)",
   "/docs(.*)",
   "/about(.*)",

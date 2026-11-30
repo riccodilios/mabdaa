@@ -23,8 +23,8 @@ const faqs = [
     a: "No. People and apps use Mabdaa accounts and Mabdaa API keys. Upstream credentials stay on your private routers.",
   },
   {
-    q: "Is inference unlimited?",
-    a: "No. Quotas apply. Free upstream capacity is finite and subject to each provider’s terms.",
+    q: "Is Mabdaa free?",
+    a: "Yes. Mabdaa is an open-source free project — no paid plans. Upstream free backends can still throttle or go offline; we don’t meter you on Mabdaa itself.",
   },
 ];
 

@@ -5,9 +5,6 @@ export default async function SettingsPage() {
   const session = await requireSession();
 
   return (
-    <SettingsPanel
-      email={session?.user?.email ?? null}
-      plan={session?.user?.plan ?? "free"}
-    />
+    <SettingsPanel email={session?.user?.email ?? null} />
   );
 }

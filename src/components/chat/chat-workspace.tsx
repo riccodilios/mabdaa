@@ -190,7 +190,7 @@ export function ChatWorkspace({
                       m.content ||
                       (e instanceof Error
                         ? e.message
-                        : "Sorry — the request failed. Check backends and quotas."),
+                        : "Sorry — the request failed. Try another model or retry shortly."),
                   }
                 : m,
             ),

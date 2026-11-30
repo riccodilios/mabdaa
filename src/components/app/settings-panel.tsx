@@ -9,17 +9,14 @@ import { cn } from "@/lib/utils";
 
 type Props = {
   email?: string | null;
-  plan?: string | null;
 };
 
 function useSettingsCopy(locale: Locale) {
   return locale === "ar"
     ? {
-        title: "الإعدادات",
         language: "اللغة",
         account: "الحساب",
         email: "البريد",
-        plan: "الخطة",
         logout: "تسجيل الخروج",
         delete: "حذف الحساب",
         deleteWarn:
@@ -30,11 +27,9 @@ function useSettingsCopy(locale: Locale) {
         ar: "العربية",
       }
     : {
-        title: "Settings",
         language: "Language",
         account: "Account",
         email: "Email",
-        plan: "Plan",
         logout: "Log out",
         delete: "Delete account",
         deleteWarn:
@@ -48,7 +43,6 @@ function useSettingsCopy(locale: Locale) {
 
 function SettingsShell({
   email,
-  plan,
   onLogout,
   onDelete,
   busy,
@@ -65,20 +59,10 @@ function SettingsShell({
 
   return (
     <div
-      className="mx-auto max-w-lg p-4 sm:p-6"
+      className="p-4 sm:p-6"
       dir={locale === "ar" ? "rtl" : "ltr"}
     >
-      <h1
-        className="text-2xl font-semibold"
-        style={{
-          fontFamily:
-            locale === "ar" ? "var(--font-arabic)" : "var(--font-display)",
-        }}
-      >
-        {copy.title}
-      </h1>
-
-      <section className="mt-8">
+      <section>
         <h2 className="text-xs font-medium uppercase tracking-wide text-[var(--mabdaa-text-muted)]">
           {copy.language}
         </h2>
@@ -115,10 +99,6 @@ function SettingsShell({
             <span className="max-w-[60%] truncate font-medium">
               {email ?? "—"}
             </span>
-          </div>
-          <div className="flex items-center justify-between border-b border-[var(--mabdaa-border-subtle)] py-3">
-            <span className="text-[var(--mabdaa-text-muted)]">{copy.plan}</span>
-            <span className="font-medium">{plan ?? "free"}</span>
           </div>
         </div>
       </section>

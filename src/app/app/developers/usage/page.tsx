@@ -1,5 +1,5 @@
 import { redirect } from "next/navigation";
 
-export default function DevUsagePage() {
-  redirect("/app/usage");
+export default function DevelopersUsageRedirectPage() {
+  redirect("/app/settings/usage");
 }

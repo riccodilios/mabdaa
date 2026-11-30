@@ -106,10 +106,14 @@ async function maybeResetPeriods(row: typeof quotas.$inferSelect) {
 }
 
 async function checkAndReserveGlobal(): Promise<QuotaCheckResult> {
+  const env = getEnv();
+  if (!env.MABDAA_ENFORCE_GLOBAL_QUOTAS) {
+    return { allowed: true };
+  }
+
   const db = tryGetDb();
   if (!db) return { allowed: true };
 
-  const env = getEnv();
   const dayKey = utcDayKey();
   const reqLimit = env.MABDAA_GLOBAL_DAILY_REQUEST_LIMIT;
   const tokLimit = env.MABDAA_GLOBAL_DAILY_TOKEN_LIMIT;
@@ -172,6 +176,7 @@ const UUID_RE =
 export async function checkAndReserveRequest(
   userId: string,
 ): Promise<QuotaCheckResult> {
+  const env = getEnv();
   const global = await checkAndReserveGlobal();
   if (!global.allowed) return global;
 
@@ -185,6 +190,28 @@ export async function checkAndReserveRequest(
 
   let row = await ensureUserQuota(userId);
   row = await maybeResetPeriods(row);
+
+  // Free open-source mode: record usage, don't block on Mabdaa quotas.
+  if (!env.MABDAA_ENFORCE_USER_QUOTAS) {
+    await db
+      .update(quotas)
+      .set({
+        dailyRequestsUsed: row.dailyRequestsUsed + 1,
+        monthlyRequestsUsed: row.monthlyRequestsUsed + 1,
+        updatedAt: new Date(),
+      })
+      .where(eq(quotas.id, row.id));
+
+    return {
+      allowed: true,
+      remaining: {
+        dailyTokens: Number.MAX_SAFE_INTEGER,
+        monthlyTokens: Number.MAX_SAFE_INTEGER,
+        dailyRequests: Number.MAX_SAFE_INTEGER,
+        monthlyRequests: Number.MAX_SAFE_INTEGER,
+      },
+    };
+  }
 
   if (!checkRpm(userId, row.rateLimitRpm)) {
     return { allowed: false, reason: "Rate limit (requests per minute) exceeded" };

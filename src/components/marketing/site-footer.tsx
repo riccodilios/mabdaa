@@ -41,9 +41,6 @@ export function SiteFooter() {
               <Link href="/models">Models</Link>
             </li>
             <li>
-              <Link href="/pricing">Pricing</Link>
-            </li>
-            <li>
               <Link href="/app">Workspace</Link>
             </li>
             <li>

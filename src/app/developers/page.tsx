@@ -41,7 +41,7 @@ console.log(response.choices[0].message.content);`}
             <Link href="/docs">Read API docs</Link>
           </Button>
           <Button variant="outline" asChild>
-            <Link href="/app/developers/keys">Manage API keys</Link>
+            <Link href="/app/settings/keys">Manage API keys</Link>
           </Button>
         </div>
       </div>

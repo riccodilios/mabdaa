@@ -1,5 +1,5 @@
 import { redirect } from "next/navigation";
 
-export default function DevelopersIndex() {
-  redirect("/app/developers/keys");
+export default function DevelopersRedirectPage() {
+  redirect("/app/settings/keys");
 }

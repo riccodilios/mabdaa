@@ -8,7 +8,6 @@ import { MabdaaLogo } from "@/components/brand/logo";
 
 const links = [
   { href: "/models", label: "Models" },
-  { href: "/pricing", label: "Pricing" },
   { href: "/developers", label: "Developers" },
   { href: "/docs", label: "Docs" },
   { href: "/about", label: "About" },

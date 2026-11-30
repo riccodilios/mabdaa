@@ -4,10 +4,8 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import {
-  BarChart3,
   FolderKanban,
   Ghost,
-  KeyRound,
   Menu,
   MessageSquarePlus,
   Settings,
@@ -22,8 +20,6 @@ import { Button } from "@/components/ui/button";
 const nav = [
   { href: "/app/chat", label: "New chat", icon: MessageSquarePlus },
   { href: "/app/projects", label: "Projects", icon: FolderKanban },
-  { href: "/app/usage", label: "Usage", icon: BarChart3 },
-  { href: "/app/developers/keys", label: "API keys", icon: KeyRound },
   { href: "/app/settings", label: "Settings", icon: Settings },
 ];
 
