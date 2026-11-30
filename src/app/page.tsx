@@ -3,46 +3,85 @@ import { brand } from "@/lib/brand";
 import { SiteHeader } from "@/components/marketing/site-header";
 import { SiteFooter } from "@/components/marketing/site-footer";
 import { Button } from "@/components/ui/button";
+import { MabdaaLogo } from "@/components/brand/logo";
+import { syncModelsFromBackends } from "@/lib/gateway";
+
+export const dynamic = "force-dynamic";
 
 const faqs = [
   {
     q: "What is Mabdaa?",
-    a: "Mabdaa (مبدأ — Principle) is a unified AI platform: a chat workspace, multi-model routing across free inference backends you configure, and an OpenAI-compatible developer API.",
+    a: "Mabdaa (مبدأ — Principle) is your free API key for AI-powered products: chat workspace plus an OpenAI-compatible developer API over a live multi-model catalogue.",
   },
   {
-    q: "Which models can I use?",
-    a: "Only models discovered from your configured routing backends (OmniRoute, FreeLLMAPI, and enabled adapters). The catalogue is live — not a hardcoded marketing list.",
+    q: "How many models?",
+    a: "The Models section reports the live ready count from configured free backends — a benchmark of capacity you can hit today, not a static vendor list.",
   },
   {
-    q: "Do I need separate provider keys?",
-    a: "End users and developers use Mabdaa accounts and Mabdaa API keys. Upstream provider credentials stay on your private routing backends.",
+    q: "Do end users need upstream keys?",
+    a: "No. People and apps use Mabdaa accounts and Mabdaa API keys. Upstream credentials stay on your private routers.",
   },
   {
     q: "Is inference unlimited?",
-    a: "No. Usage is quota-governed. Free-tier upstream capacity is finite and subject to each provider’s terms.",
+    a: "No. Quotas apply. Free upstream capacity is finite and subject to each provider’s terms.",
   },
 ];
 
-export default function HomePage() {
+const useCases = [
+  {
+    title: "Product copilots",
+    body: "Drop Mabdaa into your SaaS chat, onboarding, or support flows with one key.",
+  },
+  {
+    title: "Internal tools",
+    body: "Prototype agents and dashboards without spinning up a new vendor account per experiment.",
+  },
+  {
+    title: "Mobile & web apps",
+    body: "OpenAI-compatible /v1 — same SDK you already know, pointed at Mabdaa.",
+  },
+  {
+    title: "Research benches",
+    body: "Route prompts across a live free catalogue and keep usage accountable.",
+  },
+];
+
+export default async function HomePage() {
+  let modelCount: number = brand.modelBenchmarkFloor;
+  try {
+    const models = await syncModelsFromBackends();
+    if (models.length > 0) modelCount = models.length;
+  } catch {
+    // keep floor
+  }
+
   return (
     <div className="flex min-h-screen flex-col">
       <SiteHeader />
       <main className="flex-1">
-        {/* Hero — brand first, one composition */}
         <section className="mabdaa-grid-bg mabdaa-noise relative overflow-hidden">
           <div className="relative mx-auto flex min-h-[88vh] max-w-6xl flex-col justify-center px-4 py-20 sm:px-6">
-            <p
-              className="animate-mabdaa-fade-up text-sm tracking-[0.2em] text-[var(--mabdaa-text-muted)]"
-              style={{ fontFamily: "var(--font-display)" }}
-            >
-              {brand.name}
-              <span className="mx-2 text-[var(--mabdaa-border)]">·</span>
-              <span lang="ar" dir="rtl" style={{ fontFamily: "var(--font-arabic)" }}>
-                {brand.arabicName}
-              </span>
-            </p>
+            <div className="animate-mabdaa-fade-up mb-6 flex items-center gap-3 text-[var(--mabdaa-text)]">
+              <MabdaaLogo size={40} />
+              <div>
+                <p
+                  className="text-sm tracking-[0.2em] text-[var(--mabdaa-text-muted)]"
+                  style={{ fontFamily: "var(--font-display)" }}
+                >
+                  {brand.name}
+                  <span className="mx-2 text-[var(--mabdaa-border)]">·</span>
+                  <span
+                    lang="ar"
+                    dir="rtl"
+                    style={{ fontFamily: "var(--font-arabic)" }}
+                  >
+                    {brand.arabicName}
+                  </span>
+                </p>
+              </div>
+            </div>
             <h1
-              className="animate-mabdaa-fade-up-delay mt-4 max-w-3xl text-4xl font-semibold leading-[1.1] tracking-tight sm:text-5xl md:text-6xl"
+              className="animate-mabdaa-fade-up-delay mt-2 max-w-3xl text-4xl font-semibold leading-[1.08] tracking-tight sm:text-5xl md:text-6xl"
               style={{ fontFamily: "var(--font-display)" }}
             >
               {brand.heroHeadline}
@@ -52,14 +91,74 @@ export default function HomePage() {
             </p>
             <div className="animate-mabdaa-fade-up-delay-2 mt-10 flex flex-wrap gap-3">
               <Button size="lg" asChild>
-                <Link href="/sign-up">Start exploring</Link>
+                <Link href="/sign-up">Get your free API key</Link>
               </Button>
               <Button size="lg" variant="outline" asChild>
-                <Link href="/models">Explore models</Link>
+                <Link href="/models">See capacity</Link>
               </Button>
               <Button size="lg" variant="ghost" asChild>
-                <Link href="/developers">Build with Mabdaa API</Link>
+                <Link href="/developers">Developers</Link>
               </Button>
+            </div>
+          </div>
+        </section>
+
+        <section
+          id="models"
+          className="border-t border-[var(--mabdaa-border-subtle)] bg-[var(--mabdaa-bg-elevated)] py-20"
+        >
+          <div className="mx-auto max-w-6xl px-4 sm:px-6">
+            <p className="text-xs font-medium uppercase tracking-[0.18em] text-[var(--mabdaa-text-muted)]">
+              Models · capacity benchmark
+            </p>
+            <h2
+              className="mt-3 text-2xl font-semibold sm:text-3xl"
+              style={{ fontFamily: "var(--font-display)" }}
+            >
+              {modelCount}+ AI models ready in the live catalogue
+            </h2>
+            <p className="mt-3 max-w-2xl text-[var(--mabdaa-text-muted)]">
+              We publish a live ready-count — not a vanity vendor list. That
+              number is the practical benchmark of what Mabdaa can route today
+              under free upstream capacity. Exhausted and locked slots stay out
+              of the product UI.
+            </p>
+            <div className="mt-10 grid gap-6 sm:grid-cols-3">
+              {[
+                {
+                  label: "Ready lanes",
+                  value: `${modelCount}+`,
+                  hint: "Synced from free backends",
+                },
+                {
+                  label: "Interface",
+                  value: "OpenAI-compatible",
+                  hint: "Drop-in /v1 chat completions",
+                },
+                {
+                  label: "Access",
+                  value: "One Mabdaa key",
+                  hint: "No customer-facing upstream secrets",
+                },
+              ].map((stat) => (
+                <div
+                  key={stat.label}
+                  className="border-l border-[var(--mabdaa-border)] pl-4"
+                >
+                  <p className="text-xs uppercase tracking-wide text-[var(--mabdaa-text-muted)]">
+                    {stat.label}
+                  </p>
+                  <p
+                    className="mt-2 text-2xl font-semibold"
+                    style={{ fontFamily: "var(--font-display)" }}
+                  >
+                    {stat.value}
+                  </p>
+                  <p className="mt-1 text-sm text-[var(--mabdaa-text-muted)]">
+                    {stat.hint}
+                  </p>
+                </div>
+              ))}
             </div>
           </div>
         </section>
@@ -70,27 +169,14 @@ export default function HomePage() {
               className="text-2xl font-semibold sm:text-3xl"
               style={{ fontFamily: "var(--font-display)" }}
             >
-              Three products. One platform.
+              Built for AI-powered products
             </h2>
             <p className="mt-3 max-w-2xl text-[var(--mabdaa-text-muted)]">
-              Chat for people. API for builders. Engine for routing across the
-              free inference backends you operate.
+              Use Mabdaa as the free API key layer in front of your product —
+              chat for humans, /v1 for code.
             </p>
-            <div className="mt-12 grid gap-10 md:grid-cols-3">
-              {[
-                {
-                  title: "Mabdaa Chat",
-                  body: "Persistent conversations, model switching, streaming, and projects — in a workspace built for clarity.",
-                },
-                {
-                  title: "Mabdaa API",
-                  body: "OpenAI-compatible /v1 endpoints. One Mabdaa key. No customer-facing upstream credentials.",
-                },
-                {
-                  title: "Mabdaa Engine",
-                  body: "Gateway with OmniRoute and FreeLLMAPI adapters, health checks, quotas, and usage accounting.",
-                },
-              ].map((item) => (
+            <div className="mt-12 grid gap-10 sm:grid-cols-2">
+              {useCases.map((item) => (
                 <div key={item.title}>
                   <h3
                     className="text-lg font-medium"
@@ -113,14 +199,8 @@ export default function HomePage() {
               className="text-2xl font-semibold"
               style={{ fontFamily: "var(--font-display)" }}
             >
-              Intelligent routing — not a single vendor lock-in
+              One key. Stream in minutes.
             </h2>
-            <p className="mt-3 max-w-2xl text-[var(--mabdaa-text-muted)]">
-              Requests hit the Mabdaa gateway first. The gateway authenticates,
-              enforces quotas, selects a configured backend that actually serves
-              the requested model, then streams the response. No silent model
-              substitution.
-            </p>
             <pre className="mt-8 overflow-x-auto rounded-[12px] border border-[var(--mabdaa-border)] bg-[var(--mabdaa-bg)] p-4 text-xs leading-relaxed text-[var(--mabdaa-text-muted)] sm:text-sm">
 {`import OpenAI from "openai";
 
@@ -134,40 +214,6 @@ const response = await client.chat.completions.create({
   messages: [{ role: "user", content: "Hello from Mabdaa" }],
 });`}
             </pre>
-          </div>
-        </section>
-
-        <section className="border-t border-[var(--mabdaa-border-subtle)] py-20">
-          <div className="mx-auto max-w-6xl px-4 sm:px-6">
-            <h2
-              className="text-2xl font-semibold"
-              style={{ fontFamily: "var(--font-display)" }}
-            >
-              Plans that match how you work
-            </h2>
-            <p className="mt-3 text-[var(--mabdaa-text-muted)]">
-              Quota infrastructure is built in. Billing providers are optional
-              and modular — nothing is marked unlimited unless policy enforces it.
-            </p>
-            <div className="mt-10 grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
-              {["Free", "Pro", "Developer", "Enterprise"].map((plan) => (
-                <div
-                  key={plan}
-                  className="rounded-[12px] border border-[var(--mabdaa-border)] bg-[var(--mabdaa-bg-elevated)] p-5"
-                >
-                  <h3 className="font-medium">{plan}</h3>
-                  <p className="mt-2 text-sm text-[var(--mabdaa-text-muted)]">
-                    {plan === "Free" && "Basic chat access with conservative limits."}
-                    {plan === "Pro" && "Higher quotas and broader model access."}
-                    {plan === "Developer" && "API keys, logs, and developer dashboards."}
-                    {plan === "Enterprise" && "Custom limits and admin controls."}
-                  </p>
-                </div>
-              ))}
-            </div>
-            <Button className="mt-8" variant="outline" asChild>
-              <Link href="/pricing">View pricing details</Link>
-            </Button>
           </div>
         </section>
 

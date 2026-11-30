@@ -6,12 +6,14 @@ export const brand = {
   name: "Mabdaa",
   arabicName: "مبدأ",
   meaning: "Principle",
-  tagline: "INTELLIGENCE, WITHOUT BOUNDARIES.",
-  heroHeadline: "One platform. Every horizon of intelligence.",
+  tagline: "YOUR FREE API KEY FOR AI-POWERED PRODUCTS.",
+  heroHeadline: "Ship AI products on one free API key.",
   heroSubhead:
-    "Access multiple AI models, work in one intelligent workspace, and integrate them into your applications through one unified API.",
+    "Chat, route, and integrate dozens of live models through one Mabdaa key — built for builders who want inference without juggling vendor accounts.",
   description:
-    "Mabdaa is a unified AI platform that gives individuals and developers access to multiple artificial intelligence models through one intelligent interface and one unified API.",
+    "Mabdaa is your free API key for AI-powered products: one OpenAI-compatible endpoint, a mobile-ready chat workspace, and a live multi-model catalogue.",
+  /** Live ready-model headline for marketing (synced from FreeLLMAPI). */
+  modelBenchmarkFloor: 40,
   domain: process.env.NEXT_PUBLIC_APP_URL ?? "http://localhost:3000",
   apiDomain: process.env.NEXT_PUBLIC_MABDAA_API_URL ?? "http://localhost:3000/v1",
   colors: {

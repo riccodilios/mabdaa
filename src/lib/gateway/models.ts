@@ -305,10 +305,21 @@ export async function resolveModel(
         m.routingBackend !== "test" &&
         !m.simulated,
     );
-    // Prefer FreeLLMAPI first: Northflank OmniRoute headless currently lacks
-    // Playwright for Cloudflare Playground, so free OmniRoute upstreams often 502.
-    const free = real.find((m) => m.routingBackend === "freellmapi");
-    if (free) return free;
+    // Prefer FreeLLMAPI fast lanes first (OmniRoute headless often 503s).
+    const free = real.filter((m) => m.routingBackend === "freellmapi");
+    const pickFast = (list: CanonicalModel[]) => {
+      const score = (m: CanonicalModel) => {
+        const id = `${m.canonicalId} ${m.displayName}`.toLowerCase();
+        if (id.includes("auto:fast") || id.includes("auto-fast")) return 0;
+        if (id.includes("free-router")) return 1;
+        if (/\bfast\b|lightning|flash|nano/.test(id)) return 2;
+        if (id.endsWith("/auto") || id.includes("/freellmapi/auto")) return 3;
+        return 10;
+      };
+      return [...list].sort((a, b) => score(a) - score(b))[0];
+    };
+    const freePick = pickFast(free);
+    if (freePick) return freePick;
 
     const omni = real.find((m) => m.routingBackend === "omniroute");
     if (omni) return omni;

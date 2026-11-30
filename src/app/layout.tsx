@@ -1,16 +1,19 @@
 import type { Metadata } from "next";
+import { ClerkProvider } from "@clerk/nextjs";
 import {
-  ClerkProvider,
-} from "@clerk/nextjs";
-import { Space_Grotesk, IBM_Plex_Sans, IBM_Plex_Mono, Noto_Sans_Arabic } from "next/font/google";
+  Syne,
+  IBM_Plex_Sans,
+  IBM_Plex_Mono,
+  IBM_Plex_Sans_Arabic,
+} from "next/font/google";
 import { brand } from "@/lib/brand";
 import { isClerkConfigured } from "@/lib/env";
 import "./globals.css";
 
-const display = Space_Grotesk({
+const display = Syne({
   variable: "--font-display",
   subsets: ["latin"],
-  weight: ["500", "600", "700"],
+  weight: ["500", "600", "700", "800"],
 });
 
 const sans = IBM_Plex_Sans({
@@ -25,10 +28,10 @@ const mono = IBM_Plex_Mono({
   weight: ["400", "500"],
 });
 
-const arabic = Noto_Sans_Arabic({
+const arabic = IBM_Plex_Sans_Arabic({
   variable: "--font-arabic",
   subsets: ["arabic"],
-  weight: ["400", "600", "700"],
+  weight: ["400", "500", "600", "700"],
 });
 
 export const metadata: Metadata = {
@@ -46,8 +49,8 @@ function Providers({ children }: { children: React.ReactNode }) {
       <ClerkProvider
         signInUrl="/sign-in"
         signUpUrl="/sign-up"
-        signInFallbackRedirectUrl="/app"
-        signUpFallbackRedirectUrl="/app"
+        signInFallbackRedirectUrl="/app/chat"
+        signUpFallbackRedirectUrl="/app/chat"
         afterSignOutUrl="/"
       >
         {children}
@@ -65,9 +68,10 @@ export default function RootLayout({
   return (
     <html
       lang="en"
-      className={`${display.variable} ${sans.variable} ${mono.variable} ${arabic.variable} h-full antialiased`}
+      data-theme="dark"
+      className={`${display.variable} ${sans.variable} ${mono.variable} ${arabic.variable} dark h-full antialiased`}
     >
-      <body className="min-h-full flex flex-col font-[family-name:var(--font-sans)]">
+      <body className="flex min-h-full flex-col font-[family-name:var(--font-sans)]">
         <Providers>{children}</Providers>
       </body>
     </html>

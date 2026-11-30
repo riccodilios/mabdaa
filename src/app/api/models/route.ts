@@ -22,6 +22,7 @@ export async function GET(req: Request) {
     return Response.json({ models, synced: true });
   }
 
-  const models = await listEnabledModels();
-  return Response.json({ models });
+  // Always refresh from backends so exhausted / needsKey models drop out of the UI.
+  const models = await syncModelsFromBackends();
+  return Response.json({ models, synced: true });
 }

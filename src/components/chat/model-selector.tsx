@@ -16,6 +16,20 @@ export type ModelOption = {
   contextLimit?: number | null;
 };
 
+function pickFastDefault(models: ModelOption[]): ModelOption | undefined {
+  const free = models.filter((m) => m.routingBackend === "freellmapi");
+  const pool = free.length > 0 ? free : models;
+  const rank = (m: ModelOption) => {
+    const id = `${m.canonicalId} ${m.displayName}`.toLowerCase();
+    if (id.includes("auto:fast") || id.includes("auto-fast")) return 0;
+    if (id.includes("free-router")) return 1;
+    if (/\bfast\b|lightning|flash|nano|haiku/.test(id)) return 2;
+    if (id.endsWith("/auto") || id.includes("/freellmapi/auto")) return 3;
+    return 10;
+  };
+  return [...pool].sort((a, b) => rank(a) - rank(b))[0];
+}
+
 export function ModelSelector({
   value,
   onChange,
@@ -70,17 +84,7 @@ export function ModelSelector({
   useEffect(() => {
     if (loading || models.length === 0) return;
 
-    const preferred =
-      models.find(
-        (m) =>
-          m.routingBackend === "freellmapi" &&
-          (m.displayName === "auto" ||
-            m.canonicalId.endsWith("/auto") ||
-            m.canonicalId.includes("/freellmapi/auto")),
-      ) ??
-      models.find((m) => m.routingBackend === "freellmapi") ??
-      models[0];
-
+    const preferred = pickFastDefault(models);
     if (!preferred) return;
 
     const current = models.find((m) => m.canonicalId === value);
@@ -96,23 +100,23 @@ export function ModelSelector({
   }, [models, value, loading, onChange]);
 
   return (
-    <div className="relative">
+    <div className="relative min-w-0">
       <Button
         type="button"
         variant="outline"
         size="sm"
-        className="max-w-[240px] justify-between gap-2"
+        className="max-w-[min(240px,55vw)] justify-between gap-2 rounded-full"
         onClick={() => setOpen((o) => !o)}
       >
         <span className="truncate">
           {loading
-            ? "Loading models…"
+            ? "Loading…"
             : selected?.displayName ?? "Select model"}
         </span>
         <ChevronDown className="h-4 w-4 shrink-0 opacity-60" />
       </Button>
       {open ? (
-        <div className="absolute left-0 top-full z-50 mt-2 w-[320px] rounded-[12px] border border-[var(--mabdaa-border)] bg-[var(--mabdaa-bg-elevated)] p-2 shadow-xl">
+        <div className="absolute left-0 bottom-full z-50 mb-2 w-[min(320px,92vw)] rounded-2xl border border-[var(--mabdaa-border)] bg-[var(--mabdaa-bg-elevated)] p-2 shadow-xl sm:bottom-auto sm:top-full sm:mb-0 sm:mt-2">
           <div className="relative mb-2">
             <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-[var(--mabdaa-text-muted)]" />
             <Input
@@ -123,11 +127,10 @@ export function ModelSelector({
               autoFocus
             />
           </div>
-          <ul className="max-h-64 overflow-y-auto">
+          <ul className="max-h-56 overflow-y-auto sm:max-h-64">
             {filtered.length === 0 ? (
               <li className="px-2 py-3 text-xs text-[var(--mabdaa-text-muted)]">
-                No models available. Configure backends or enable the test
-                adapter.
+                No ready models right now.
               </li>
             ) : (
               filtered.map((m) => (
@@ -135,7 +138,7 @@ export function ModelSelector({
                   <button
                     type="button"
                     className={cn(
-                      "flex w-full flex-col rounded-lg px-2 py-2 text-left hover:bg-[var(--mabdaa-bg-muted)]",
+                      "flex w-full flex-col rounded-xl px-2 py-2 text-left hover:bg-[var(--mabdaa-bg-muted)]",
                       m.canonicalId === value && "bg-[var(--mabdaa-bg-muted)]",
                     )}
                     onClick={() => {
@@ -145,7 +148,10 @@ export function ModelSelector({
                   >
                     <span className="text-sm font-medium">{m.displayName}</span>
                     <span className="text-xs text-[var(--mabdaa-text-muted)]">
-                      {m.provider} · {m.routingBackend} · {m.tier}
+                      {m.routingBackend}
+                      {m.contextLimit
+                        ? ` · ${m.contextLimit.toLocaleString()} ctx`
+                        : ""}
                     </span>
                   </button>
                 </li>

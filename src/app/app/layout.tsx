@@ -39,7 +39,6 @@ export default async function AppLayout({
     }
   }
 
-  // Signed in at Clerk but blocked locally (suspended/deleted)
   if (clerkOk && !session) {
     return (
       <div className="flex min-h-screen items-center justify-center p-6">
@@ -55,17 +54,12 @@ export default async function AppLayout({
   }
 
   return (
-    <div className="flex h-screen overflow-hidden">
-      <div className="hidden md:flex">
-        <AppSidebar conversations={recent} />
-      </div>
+    <div className="flex h-[100dvh] overflow-hidden">
+      <AppSidebar conversations={recent} />
       <div className="flex min-w-0 flex-1 flex-col">
         {!clerkOk ? (
           <div className="border-b border-[var(--mabdaa-border)] bg-[var(--mabdaa-bg-muted)] px-4 py-2 text-xs text-[var(--mabdaa-text-muted)]">
             Clerk is not configured — UI is available for local development.
-            Set NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY and CLERK_SECRET_KEY for auth.
-            Enable GATEWAY_ENABLE_TEST_ADAPTER=true to exercise chat without
-            real backends.
           </div>
         ) : null}
         <div className="min-h-0 flex-1">{children}</div>

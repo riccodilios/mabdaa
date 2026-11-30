@@ -1,7 +1,8 @@
 "use client";
 
-import { useRef, useState } from "react";
-import { Paperclip, Send, Square } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { Send, Square } from "lucide-react";
+import { ThinkingOrb } from "thinking-orbs";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { ModelSelector } from "./model-selector";
@@ -25,6 +26,13 @@ export function Composer({
   const [text, setText] = useState("");
   const ref = useRef<HTMLTextAreaElement>(null);
 
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    el.style.height = "0px";
+    el.style.height = `${Math.min(el.scrollHeight, 160)}px`;
+  }, [text]);
+
   const submit = () => {
     const trimmed = text.trim();
     if (!trimmed || streaming || disabled) return;
@@ -34,18 +42,25 @@ export function Composer({
   };
 
   return (
-    <div className="border-t border-[var(--mabdaa-border-subtle)] bg-[var(--mabdaa-bg)] p-3 sm:p-4">
+    <div className="safe-bottom border-t border-[var(--mabdaa-border-subtle)] bg-[color-mix(in_oklab,var(--mabdaa-bg)_92%,transparent)] p-2 backdrop-blur-md sm:p-4">
       <div className="mx-auto max-w-3xl">
-        <div className="mb-2 flex items-center justify-between gap-2">
+        <div className="mb-2 flex items-center justify-between gap-2 px-0.5">
           <ModelSelector value={model} onChange={onModelChange} />
-          <span className="text-xs text-[var(--mabdaa-text-muted)]">
-            Enter to send · Shift+Enter for newline
-          </span>
+          {streaming ? (
+            <span className="flex items-center gap-1.5 text-xs text-[var(--mabdaa-text-muted)]">
+              <ThinkingOrb state="working" size={20} theme="dark" />
+              Running
+            </span>
+          ) : (
+            <span className="hidden text-xs text-[var(--mabdaa-text-muted)] sm:inline">
+              Enter · Shift+Enter
+            </span>
+          )}
         </div>
         <div
           className={cn(
-            "rounded-[14px] border border-[var(--mabdaa-border)] bg-[var(--mabdaa-bg-elevated)] p-2",
-            "focus-within:ring-2 focus-within:ring-[var(--mabdaa-accent)]",
+            "flex items-end gap-2 rounded-2xl border border-[var(--mabdaa-border)] bg-[var(--mabdaa-bg-elevated)] p-2",
+            "focus-within:border-[var(--mabdaa-accent)] focus-within:ring-1 focus-within:ring-[var(--mabdaa-accent)]",
           )}
         >
           <Textarea
@@ -53,7 +68,8 @@ export function Composer({
             value={text}
             onChange={(e) => setText(e.target.value)}
             placeholder="Message Mabdaa…"
-            className="min-h-[72px] resize-none border-0 bg-transparent focus-visible:ring-0"
+            rows={1}
+            className="max-h-40 min-h-[44px] flex-1 resize-none border-0 bg-transparent px-2 py-2.5 text-base leading-snug focus-visible:ring-0 sm:text-sm"
             onKeyDown={(e) => {
               if (e.key === "Enter" && !e.shiftKey) {
                 e.preventDefault();
@@ -62,33 +78,29 @@ export function Composer({
             }}
             disabled={disabled}
           />
-          <div className="flex items-center justify-between px-1 pb-1">
+          {streaming ? (
             <Button
               type="button"
               size="icon"
-              variant="ghost"
-              disabled
-              title="File uploads: architecture ready; enable when storage is configured"
+              variant="secondary"
+              className="h-11 w-11 shrink-0 rounded-xl"
+              onClick={onStop}
+              aria-label="Stop"
             >
-              <Paperclip className="h-4 w-4" />
+              <Square className="h-4 w-4" />
             </Button>
-            {streaming ? (
-              <Button type="button" size="sm" variant="secondary" onClick={onStop}>
-                <Square className="h-3.5 w-3.5" />
-                Stop
-              </Button>
-            ) : (
-              <Button
-                type="button"
-                size="sm"
-                onClick={submit}
-                disabled={!text.trim() || disabled}
-              >
-                <Send className="h-3.5 w-3.5" />
-                Send
-              </Button>
-            )}
-          </div>
+          ) : (
+            <Button
+              type="button"
+              size="icon"
+              className="h-11 w-11 shrink-0 rounded-xl"
+              onClick={submit}
+              disabled={!text.trim() || disabled}
+              aria-label="Send"
+            >
+              <Send className="h-4 w-4" />
+            </Button>
+          )}
         </div>
       </div>
     </div>

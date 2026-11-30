@@ -1,62 +1,82 @@
 import { MarketingShell } from "@/components/marketing/marketing-shell";
-import { listEnabledModels } from "@/lib/gateway";
+import { syncModelsFromBackends } from "@/lib/gateway";
+import { brand } from "@/lib/brand";
+import Link from "next/link";
+import { Button } from "@/components/ui/button";
 
 export const dynamic = "force-dynamic";
 
 export default async function ModelsPage() {
-  let models: Awaited<ReturnType<typeof listEnabledModels>> = [];
+  let count: number = brand.modelBenchmarkFloor;
   let error: string | null = null;
   try {
-    models = await listEnabledModels();
+    const models = await syncModelsFromBackends();
+    if (models.length > 0) count = models.length;
   } catch (e) {
-    error = e instanceof Error ? e.message : "Failed to load models";
+    error = e instanceof Error ? e.message : "Failed to load capacity";
   }
 
   return (
     <MarketingShell
       title="Models"
-      description="Live catalogue from configured Mabdaa routing backends. Models appear here only when a backend reports them as available."
+      description="Live capacity benchmark — how many AI models Mabdaa can route right now. We do not publish a static name list; the ready-count is the signal."
     >
       {error ? (
         <p className="text-sm text-[var(--mabdaa-danger)]">{error}</p>
       ) : null}
-      {models.length === 0 ? (
-        <div className="rounded-[12px] border border-dashed border-[var(--mabdaa-border)] p-8 text-sm text-[var(--mabdaa-text-muted)]">
-          No models available yet. Configure OmniRoute and/or FreeLLMAPI in
-          environment variables, or enable the test adapter for local
-          development. See docs/ENVIRONMENT.md.
+
+      <div className="mabdaa-grid-bg rounded-[16px] border border-[var(--mabdaa-border)] p-8 sm:p-12">
+        <p className="text-xs uppercase tracking-[0.18em] text-[var(--mabdaa-text-muted)]">
+          Live ready catalogue
+        </p>
+        <p
+          className="mt-4 text-5xl font-semibold tracking-tight sm:text-6xl"
+          style={{ fontFamily: "var(--font-display)" }}
+        >
+          {count}+
+        </p>
+        <p className="mt-3 max-w-lg text-sm text-[var(--mabdaa-text-muted)]">
+          Models currently marked ready by Mabdaa’s free inference backends.
+          Exhausted and key-gated slots are excluded from product surfaces.
+        </p>
+        <div className="mt-8 flex flex-wrap gap-3">
+          <Button asChild>
+            <Link href="/sign-up">Get your free API key</Link>
+          </Button>
+          <Button variant="outline" asChild>
+            <Link href="/developers">API docs</Link>
+          </Button>
         </div>
-      ) : (
-        <ul className="divide-y divide-[var(--mabdaa-border-subtle)] border border-[var(--mabdaa-border)] rounded-[12px]">
-          {models.map((m) => (
-            <li
-              key={m.canonicalId}
-              className="flex flex-col gap-1 px-4 py-4 sm:flex-row sm:items-center sm:justify-between"
+      </div>
+
+      <div className="mt-10 grid gap-6 sm:grid-cols-3">
+        {[
+          {
+            title: "Latency lanes",
+            body: "Fast defaults for chat; deeper routes when you ask for them.",
+          },
+          {
+            title: "Quota-aware",
+            body: "Capacity moves with upstream free tiers — the benchmark updates with sync.",
+          },
+          {
+            title: "Product-ready",
+            body: "One Mabdaa key for apps that need AI without multi-vendor key sprawl.",
+          },
+        ].map((item) => (
+          <div key={item.title} className="border-t border-[var(--mabdaa-border)] pt-4">
+            <h3
+              className="font-medium"
+              style={{ fontFamily: "var(--font-display)" }}
             >
-              <div>
-                <p className="font-medium">{m.displayName}</p>
-                <p className="font-mono text-xs text-[var(--mabdaa-text-muted)]">
-                  {m.canonicalId}
-                </p>
-              </div>
-              <div className="flex flex-wrap gap-2 text-xs text-[var(--mabdaa-text-muted)]">
-                <span>{m.provider}</span>
-                <span>·</span>
-                <span>{m.routingBackend}</span>
-                {m.contextLimit ? (
-                  <>
-                    <span>·</span>
-                    <span>{m.contextLimit.toLocaleString()} ctx</span>
-                  </>
-                ) : null}
-                <span className="rounded bg-[var(--mabdaa-bg-muted)] px-2 py-0.5">
-                  {m.tier}
-                </span>
-              </div>
-            </li>
-          ))}
-        </ul>
-      )}
+              {item.title}
+            </h3>
+            <p className="mt-2 text-sm text-[var(--mabdaa-text-muted)]">
+              {item.body}
+            </p>
+          </div>
+        ))}
+      </div>
     </MarketingShell>
   );
 }

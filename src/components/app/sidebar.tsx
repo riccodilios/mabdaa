@@ -1,53 +1,84 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
+import { useEffect, useState } from "react";
 import {
   BarChart3,
   FolderKanban,
   KeyRound,
+  Menu,
   MessageSquarePlus,
   Settings,
-  Sparkles,
-  Shield,
+  Trash2,
+  X,
 } from "lucide-react";
 import { brand } from "@/lib/brand";
+import { MabdaaLogo } from "@/components/brand/logo";
 import { cn } from "@/lib/utils";
+import { Button } from "@/components/ui/button";
 
 const nav = [
   { href: "/app/chat", label: "New chat", icon: MessageSquarePlus },
   { href: "/app/projects", label: "Projects", icon: FolderKanban },
-  { href: "/app/models", label: "Models", icon: Sparkles },
   { href: "/app/usage", label: "Usage", icon: BarChart3 },
   { href: "/app/developers/keys", label: "API keys", icon: KeyRound },
   { href: "/app/settings", label: "Settings", icon: Settings },
-  { href: "/admin", label: "Admin", icon: Shield },
 ];
 
-export function AppSidebar({
-  conversations = [],
+function SidebarBody({
+  conversations,
+  onNavigate,
+  onDeleted,
 }: {
-  conversations?: Array<{ id: string; title: string }>;
+  conversations: Array<{ id: string; title: string }>;
+  onNavigate?: () => void;
+  onDeleted?: (id: string) => void;
 }) {
   const pathname = usePathname();
+  const router = useRouter();
+  const [busyId, setBusyId] = useState<string | null>(null);
+
+  const deleteConversation = async (id: string) => {
+    if (busyId) return;
+    setBusyId(id);
+    try {
+      const res = await fetch(`/api/conversations/${id}`, { method: "DELETE" });
+      if (!res.ok) throw new Error("Delete failed");
+      onDeleted?.(id);
+      if (pathname === `/app/chat/${id}`) {
+        router.push("/app/chat");
+      }
+      router.refresh();
+    } finally {
+      setBusyId(null);
+    }
+  };
 
   return (
-    <aside className="flex h-full w-[260px] shrink-0 flex-col border-r border-[var(--mabdaa-border-subtle)] bg-[var(--mabdaa-bg-elevated)]">
-      <div className="flex h-14 items-center gap-2 border-b border-[var(--mabdaa-border-subtle)] px-4">
-        <Link href="/app" className="flex items-baseline gap-2">
-          <span
-            className="text-lg font-semibold"
-            style={{ fontFamily: "var(--font-display)" }}
-          >
-            {brand.name}
-          </span>
-          <span
-            className="text-sm text-[var(--mabdaa-text-muted)]"
-            lang="ar"
-            dir="rtl"
-            style={{ fontFamily: "var(--font-arabic)" }}
-          >
-            {brand.arabicName}
+    <>
+      <div className="flex h-14 items-center gap-2 border-b border-[var(--mabdaa-border-subtle)] px-3">
+        <Link
+          href="/app/chat"
+          onClick={onNavigate}
+          className="flex min-w-0 items-center gap-2"
+        >
+          <MabdaaLogo size={28} className="text-[var(--mabdaa-text)]" />
+          <span className="min-w-0">
+            <span
+              className="block truncate text-base font-semibold leading-tight"
+              style={{ fontFamily: "var(--font-display)" }}
+            >
+              {brand.name}
+            </span>
+            <span
+              className="block truncate text-xs text-[var(--mabdaa-text-muted)]"
+              lang="ar"
+              dir="rtl"
+              style={{ fontFamily: "var(--font-arabic)" }}
+            >
+              {brand.arabicName}
+            </span>
           </span>
         </Link>
       </div>
@@ -61,8 +92,9 @@ export function AppSidebar({
             <Link
               key={item.href}
               href={item.href}
+              onClick={onNavigate}
               className={cn(
-                "flex items-center gap-2 rounded-lg px-3 py-2 text-sm transition-colors",
+                "flex items-center gap-2 rounded-xl px-3 py-2.5 text-sm transition-colors",
                 active
                   ? "bg-[var(--mabdaa-bg-muted)] text-[var(--mabdaa-text)]"
                   : "text-[var(--mabdaa-text-muted)] hover:bg-[var(--mabdaa-bg-muted)] hover:text-[var(--mabdaa-text)]",
@@ -75,9 +107,9 @@ export function AppSidebar({
         })}
       </nav>
 
-      <div className="mt-2 flex-1 overflow-y-auto border-t border-[var(--mabdaa-border-subtle)] p-2">
-        <p className="px-2 py-1 text-xs font-medium uppercase tracking-wide text-[var(--mabdaa-text-muted)]">
-          Recent
+      <div className="mt-1 flex-1 overflow-y-auto border-t border-[var(--mabdaa-border-subtle)] p-2">
+        <p className="px-2 py-1 text-[11px] font-medium uppercase tracking-wide text-[var(--mabdaa-text-muted)]">
+          Chats
         </p>
         {conversations.length === 0 ? (
           <p className="px-2 py-2 text-xs text-[var(--mabdaa-text-muted)]">
@@ -86,22 +118,116 @@ export function AppSidebar({
         ) : (
           <ul className="space-y-0.5">
             {conversations.map((c) => (
-              <li key={c.id}>
+              <li key={c.id} className="group flex items-center gap-0.5">
                 <Link
                   href={`/app/chat/${c.id}`}
+                  onClick={onNavigate}
                   className={cn(
-                    "block truncate rounded-lg px-3 py-2 text-sm text-[var(--mabdaa-text-muted)] hover:bg-[var(--mabdaa-bg-muted)] hover:text-[var(--mabdaa-text)]",
+                    "min-w-0 flex-1 truncate rounded-xl px-3 py-2 text-sm text-[var(--mabdaa-text-muted)] hover:bg-[var(--mabdaa-bg-muted)] hover:text-[var(--mabdaa-text)]",
                     pathname === `/app/chat/${c.id}` &&
                       "bg-[var(--mabdaa-bg-muted)] text-[var(--mabdaa-text)]",
                   )}
                 >
                   {c.title}
                 </Link>
+                <button
+                  type="button"
+                  className="rounded-lg p-2 text-[var(--mabdaa-text-muted)] opacity-100 hover:bg-[var(--mabdaa-bg-muted)] hover:text-[var(--mabdaa-danger)] sm:opacity-0 sm:group-hover:opacity-100"
+                  title="Delete conversation"
+                  disabled={busyId === c.id}
+                  onClick={() => void deleteConversation(c.id)}
+                >
+                  <Trash2 className="h-3.5 w-3.5" />
+                </button>
               </li>
             ))}
           </ul>
         )}
       </div>
-    </aside>
+    </>
+  );
+}
+
+export function AppSidebar({
+  conversations = [],
+}: {
+  conversations?: Array<{ id: string; title: string }>;
+}) {
+  const [open, setOpen] = useState(false);
+  const [items, setItems] = useState(conversations);
+
+  useEffect(() => {
+    setItems(conversations);
+  }, [conversations]);
+
+  return (
+    <>
+      <div className="flex h-12 shrink-0 items-center gap-2 border-b border-[var(--mabdaa-border-subtle)] bg-[var(--mabdaa-bg-elevated)] px-2 md:hidden">
+        <Button
+          type="button"
+          size="icon"
+          variant="ghost"
+          className="h-10 w-10"
+          onClick={() => setOpen(true)}
+          aria-label="Open menu"
+        >
+          <Menu className="h-5 w-5" />
+        </Button>
+        <Link href="/app/chat" className="flex items-center gap-2">
+          <MabdaaLogo size={24} />
+          <span
+            className="text-sm font-semibold"
+            style={{ fontFamily: "var(--font-display)" }}
+          >
+            {brand.name}
+          </span>
+        </Link>
+        <div className="ml-auto">
+          <Button size="sm" variant="ghost" asChild>
+            <Link href="/app/chat" aria-label="New chat">
+              <MessageSquarePlus className="h-4 w-4" />
+            </Link>
+          </Button>
+        </div>
+      </div>
+
+      <aside className="hidden h-full w-[260px] shrink-0 flex-col border-r border-[var(--mabdaa-border-subtle)] bg-[var(--mabdaa-bg-elevated)] md:flex">
+        <SidebarBody
+          conversations={items}
+          onDeleted={(id) => setItems((prev) => prev.filter((c) => c.id !== id))}
+        />
+      </aside>
+
+      {open ? (
+        <div className="fixed inset-0 z-50 md:hidden">
+          <button
+            type="button"
+            className="absolute inset-0 bg-black/55"
+            aria-label="Close menu"
+            onClick={() => setOpen(false)}
+          />
+          <aside className="absolute inset-y-0 left-0 flex w-[min(300px,88vw)] flex-col bg-[var(--mabdaa-bg-elevated)] shadow-2xl">
+            <div className="absolute right-2 top-2 z-10">
+              <Button
+                type="button"
+                size="icon"
+                variant="ghost"
+                onClick={() => setOpen(false)}
+                aria-label="Close"
+              >
+                <X className="h-5 w-5" />
+              </Button>
+            </div>
+            <SidebarBody
+              conversations={items}
+              onNavigate={() => setOpen(false)}
+              onDeleted={(id) =>
+                setItems((prev) => prev.filter((c) => c.id !== id))
+              }
+            />
+          </aside>
+        </div>
+      ) : null}
+    </>
   );
 }

@@ -21,8 +21,8 @@ export function SiteFooter() {
             {brand.tagline}
           </p>
           <p className="mt-2 max-w-md text-sm text-[var(--mabdaa-text-muted)]">
-            Principle of intelligence — chat workspace, multi-model routing, and
-            one OpenAI-compatible developer API.
+            Your free API key for AI-powered products — chat workspace, live
+            multi-model routing, and one OpenAI-compatible developer API.
           </p>
         </div>
         <div>

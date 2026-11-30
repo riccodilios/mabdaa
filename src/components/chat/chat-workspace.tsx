@@ -41,7 +41,6 @@ export function ChatWorkspace({
         nextMessages = [...messages, userMsg];
         setMessages(nextMessages);
       } else {
-        // Drop last assistant for regenerate
         const withoutLastAssistant = [...messages];
         if (
           withoutLastAssistant[withoutLastAssistant.length - 1]?.role ===
@@ -172,10 +171,11 @@ export function ChatWorkspace({
   );
 
   return (
-    <div className="flex h-full flex-col">
-      <div className="flex-1 overflow-y-auto">
+    <div className="flex h-full min-h-0 flex-col">
+      <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
         <MessageList
           messages={messages}
+          streaming={streaming}
           onRegenerate={
             messages.some((m) => m.role === "user")
               ? () => send("", true)

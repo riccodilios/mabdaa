@@ -142,6 +142,34 @@ body {
   animation: mabdaa-fade-up 0.7s ease-out 0.24s both;
 }
 
+.mabdaa-stream-glow {
+  animation: mabdaa-stream-in 0.35s ease-out;
+}
+
+@keyframes mabdaa-stream-in {
+  from {
+    opacity: 0.55;
+    filter: blur(0.4px);
+  }
+  to {
+    opacity: 1;
+    filter: blur(0);
+  }
+}
+
+.safe-bottom {
+  padding-bottom: max(0.5rem, env(safe-area-inset-bottom));
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-mabdaa-fade-up,
+  .animate-mabdaa-fade-up-delay,
+  .animate-mabdaa-fade-up-delay-2,
+  .mabdaa-stream-glow {
+    animation: none !important;
+  }
+}
+
 .prose-mabdaa {
   line-height: 1.7;
   color: var(--mabdaa-text);

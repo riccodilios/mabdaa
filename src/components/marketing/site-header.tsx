@@ -4,6 +4,7 @@ import Link from "next/link";
 import { Show, UserButton } from "@clerk/nextjs";
 import { brand } from "@/lib/brand";
 import { Button } from "@/components/ui/button";
+import { MabdaaLogo } from "@/components/brand/logo";
 
 const links = [
   { href: "/models", label: "Models" },
@@ -20,20 +21,23 @@ export function SiteHeader() {
   return (
     <header className="sticky top-0 z-40 border-b border-[var(--mabdaa-border-subtle)] bg-[color-mix(in_oklab,var(--mabdaa-bg)_85%,transparent)] backdrop-blur-md">
       <div className="mx-auto flex h-16 max-w-6xl items-center justify-between px-4 sm:px-6">
-        <Link href="/" className="flex items-baseline gap-2">
-          <span
-            className="font-[family-name:var(--font-display)] text-xl tracking-tight text-[var(--mabdaa-text)]"
-            style={{ fontFamily: "var(--font-display)" }}
-          >
-            {brand.name}
-          </span>
-          <span
-            className="text-lg text-[var(--mabdaa-text-muted)]"
-            style={{ fontFamily: "var(--font-arabic)" }}
-            lang="ar"
-            dir="rtl"
-          >
-            {brand.arabicName}
+        <Link href="/" className="flex items-center gap-2.5">
+          <MabdaaLogo size={30} className="text-[var(--mabdaa-text)]" />
+          <span className="flex items-baseline gap-2">
+            <span
+              className="text-xl tracking-tight text-[var(--mabdaa-text)]"
+              style={{ fontFamily: "var(--font-display)" }}
+            >
+              {brand.name}
+            </span>
+            <span
+              className="hidden text-lg text-[var(--mabdaa-text-muted)] sm:inline"
+              style={{ fontFamily: "var(--font-arabic)" }}
+              lang="ar"
+              dir="rtl"
+            >
+              {brand.arabicName}
+            </span>
           </span>
         </Link>
         <nav className="hidden items-center gap-6 md:flex">
@@ -54,7 +58,7 @@ export function SiteHeader() {
               fallback={
                 <>
                   <Button variant="ghost" size="sm" asChild>
-                    <Link href="/app">Open workspace</Link>
+                    <Link href="/app/chat">Open workspace</Link>
                   </Button>
                   <UserButton />
                 </>

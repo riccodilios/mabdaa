@@ -124,10 +124,18 @@ export class OpenAICompatibleAdapter implements InferenceAdapter {
 
         const caps = (item.capabilities ?? {}) as Record<string, unknown>;
         const executionStatus = item.execution_status as string | undefined;
+        // Never advertise exhausted / needsKey / rate-limited slots in Mabdaa UI.
+        const blockedStatus =
+          executionStatus === "exhausted" ||
+          executionStatus === "needsKey" ||
+          executionStatus === "rate_limited" ||
+          executionStatus === "error";
         const available =
-          executionStatus === undefined ||
-          executionStatus === "ready" ||
-          item.available === true;
+          !blockedStatus &&
+          (executionStatus === undefined ||
+            executionStatus === "ready" ||
+            item.available === true) &&
+          item.available !== false;
 
         return {
           upstreamId: id,
