@@ -17,6 +17,7 @@ const isPublicRoute = createRouteMatcher([
   "/api/models(.*)", // catalogue + sync; auth for sync handled in route
   "/api/chat(.*)", // session or MABDAA_DEV_API_KEY handled in route
   "/api/v1(.*)", // API key / session / dev token handled in route handlers
+  "/v1(.*)", // public OpenAI-compatible alias; auth is inside the handlers
 ]);
 
 const isClerkEnabled = Boolean(

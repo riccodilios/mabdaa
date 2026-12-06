@@ -38,9 +38,33 @@ export async function GET(req: Request) {
       );
     }
 
+    const data = models.map(toOpenAIModelObject);
+    if (!data.some((m) => m.id === "mabdaa/auto" || m.id === "auto")) {
+      data.unshift({
+        id: "mabdaa/auto",
+        object: "model" as const,
+        created: Math.floor(Date.now() / 1000),
+        owned_by: "mabdaa",
+        permission: [],
+        root: "mabdaa/auto",
+        parent: null,
+        mabdaa: {
+          display_name: "Mabdaa Auto",
+          provider: "mabdaa",
+          upstream_model_id: "mabdaa/auto",
+          routing_backend: "freellmapi",
+          capabilities: { text: true },
+          context_limit: null,
+          tier: "free",
+          simulated: false,
+          last_synced_at: undefined,
+        },
+      } as (typeof data)[number]);
+    }
+
     return Response.json({
       object: "list",
-      data: models.map(toOpenAIModelObject),
+      data,
     });
   } catch (err) {
     const { status, body } = toOpenAIError(err);
