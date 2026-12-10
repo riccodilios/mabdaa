@@ -33,10 +33,11 @@ export async function authenticateApiKey(
   const db = tryGetDb();
   if (!db) {
     throw new GatewayError(
-      "API authentication unavailable (database not configured)",
+      "API authentication is unavailable because the database is not configured.",
       503,
       "unavailable",
       false,
+      { code: "auth_unavailable" },
     );
   }
 
@@ -89,5 +90,6 @@ export async function authenticateApiKey(
         : permModels.includes("*")
           ? ["*"]
           : permModels,
+    rateLimitRpm: row.key.rateLimitRpm ?? null,
   };
 }

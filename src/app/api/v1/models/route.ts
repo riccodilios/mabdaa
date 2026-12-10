@@ -1,73 +1,80 @@
-import { listEnabledModels, toOpenAIModelObject, toOpenAIError } from "@/lib/gateway";
-import { authenticateApiKey } from "@/lib/auth/api-key-auth";
-import { tryAuthenticateDevToken } from "@/lib/auth/dev-token";
-import { requireSession, sessionToGatewayAuth } from "@/lib/auth/session";
-import { GatewayError } from "@/lib/gateway";
+import { randomUUID } from "crypto";
+import {
+  errorResponse,
+  getAutoCapabilities,
+  listEnabledModels,
+  listRoutableModels,
+  toOpenAIModelObject,
+  type CanonicalModel,
+} from "@/lib/gateway";
+import { resolveGatewayAuth } from "@/lib/auth/request-auth";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-async function resolveAuth(req: Request) {
-  const authHeader = req.headers.get("authorization");
-  const dev = await tryAuthenticateDevToken(authHeader);
-  if (dev) return dev;
+function autoModel(routable: CanonicalModel[], fallback: CanonicalModel[]): CanonicalModel {
+  const pool = routable.length > 0 ? routable : fallback;
+  const first = pool[0];
+  return {
+    canonicalId: "mabdaa/auto",
+    displayName: "Mabdaa Auto",
+    description: "Automatic routing across every healthy configured provider",
+    provider: "mabdaa",
+    upstreamModelId: "mabdaa/auto",
+    routingBackend: first?.routingBackend ?? "omniroute",
+    capabilities: getAutoCapabilities(pool),
+    contextLimit: null,
+    tier: "auto",
+    enabled: true,
+    available: pool.length > 0,
+    simulated: false,
+  };
+}
 
-  if (authHeader?.startsWith("Bearer mabdaa_")) {
-    return authenticateApiKey(authHeader);
-  }
-  const session = await requireSession();
-  if (session?.user || session?.clerkId) {
-    return sessionToGatewayAuth(session, "api");
-  }
-  if (authHeader) return authenticateApiKey(authHeader);
-  throw new GatewayError("Unauthorized", 401, "auth", false);
+function toAutoObject(model: CanonicalModel) {
+  const object = toOpenAIModelObject(model);
+  object.id = "mabdaa/auto";
+  object.root = "mabdaa/auto";
+  object.mabdaa.display_name = "Mabdaa Auto";
+  object.mabdaa.upstream_model_id = "mabdaa/auto";
+  object.mabdaa.routing_backend = "auto" as unknown as CanonicalModel["routingBackend"];
+  object.mabdaa.tier = "auto";
+  return object;
 }
 
 export async function GET(req: Request) {
-  try {
-    const auth = await resolveAuth(req);
-    let models = await listEnabledModels();
+  const requestId = randomUUID();
 
-    if (
-      auth.allowedModels &&
-      !auth.allowedModels.includes("*") &&
-      auth.allowedModels.length > 0
-    ) {
-      models = models.filter((m) =>
-        auth.allowedModels!.includes(m.canonicalId),
-      );
+  try {
+    const auth = await resolveGatewayAuth(req);
+    const allowed = auth.allowedModels;
+    const isAllowed = (id: string) =>
+      !allowed ||
+      allowed.length === 0 ||
+      allowed.includes("*") ||
+      allowed.includes(id);
+
+    let [models, routable] = await Promise.all([
+      listEnabledModels(),
+      listRoutableModels(),
+    ]);
+
+    if (allowed && allowed.length > 0 && !allowed.includes("*")) {
+      models = models.filter((m) => allowed.includes(m.canonicalId));
+      routable = routable.filter((m) => allowed.includes(m.canonicalId));
     }
 
     const data = models.map(toOpenAIModelObject);
-    if (!data.some((m) => m.id === "mabdaa/auto" || m.id === "auto")) {
-      data.unshift({
-        id: "mabdaa/auto",
-        object: "model" as const,
-        created: Math.floor(Date.now() / 1000),
-        owned_by: "mabdaa",
-        permission: [],
-        root: "mabdaa/auto",
-        parent: null,
-        mabdaa: {
-          display_name: "Mabdaa Auto",
-          provider: "mabdaa",
-          upstream_model_id: "mabdaa/auto",
-          routing_backend: "freellmapi",
-          capabilities: { text: true },
-          context_limit: null,
-          tier: "free",
-          simulated: false,
-          last_synced_at: undefined,
-        },
-      } as (typeof data)[number]);
+
+    if (isAllowed("mabdaa/auto") || isAllowed("auto")) {
+      data.unshift(toAutoObject(autoModel(routable, models)));
     }
 
-    return Response.json({
-      object: "list",
-      data,
-    });
+    return Response.json(
+      { object: "list", data },
+      { headers: { "X-Request-Id": requestId } },
+    );
   } catch (err) {
-    const { status, body } = toOpenAIError(err);
-    return Response.json(body, { status });
+    return errorResponse(err, { requestId });
   }
 }

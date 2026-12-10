@@ -11,6 +11,7 @@ import {
   index,
   uniqueIndex,
   numeric,
+  primaryKey,
 } from "drizzle-orm/pg-core";
 import { relations } from "drizzle-orm";
 
@@ -188,6 +189,7 @@ export const models = pgTable(
         vision: false,
         fileInput: false,
         toolCalling: false,
+        streamingToolCalls: false,
         webSearch: false,
         imageGeneration: false,
         audioInput: false,
@@ -220,6 +222,8 @@ export type ModelCapabilities = {
   vision: boolean;
   fileInput: boolean;
   toolCalling: boolean;
+  /** Whether the model can emit OpenAI-style tool-call deltas while streaming. */
+  streamingToolCalls: boolean;
   webSearch: boolean;
   imageGeneration: boolean;
   audioInput: boolean;
@@ -500,6 +504,26 @@ export const platformUsage = pgTable(
       .notNull()
       .defaultNow(),
   },
+);
+
+/**
+ * Shared fixed-window rate-limit counters. A row per bucket + window start is
+ * incremented atomically, so multiple serverless instances enforce one limit.
+ */
+export const rateLimits = pgTable(
+  "rate_limits",
+  {
+    bucket: text("bucket").notNull(),
+    windowStart: timestamp("window_start", { withTimezone: true }).notNull(),
+    count: integer("count").notNull().default(0),
+    updatedAt: timestamp("updated_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.bucket, t.windowStart] }),
+    index("rate_limits_window_start_idx").on(t.windowStart),
+  ],
 );
 
 export const projectsRelations = relations(projects, ({ one, many }) => ({

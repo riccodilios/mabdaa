@@ -1,146 +1,237 @@
-import { z } from "zod";
+import { randomUUID } from "crypto";
 import {
+  chatCompletionBodySchema,
+  errorResponse,
   gatewayChatCompletion,
   gatewayStreamChatCompletion,
-  toOpenAIError,
-  GatewayError,
+  normalizePublicError,
+  type ChatCompletionRequest,
+  type ChatMessage,
+  type GatewayResultMeta,
+  type StreamChunk,
 } from "@/lib/gateway";
-import { authenticateApiKey } from "@/lib/auth/api-key-auth";
-import { tryAuthenticateDevToken } from "@/lib/auth/dev-token";
-import { requireSession, sessionToGatewayAuth } from "@/lib/auth/session";
+import { resolveGatewayAuth } from "@/lib/auth/request-auth";
+import { consumeRateLimit, rateLimitHeaders, assertRateLimitAllowed } from "@/lib/rate-limit";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-const messageSchema = z.object({
-  role: z.enum(["system", "user", "assistant", "tool"]),
-  content: z.union([z.string(), z.array(z.unknown())]),
-  name: z.string().optional(),
-  tool_call_id: z.string().optional(),
-  tool_calls: z.array(z.unknown()).optional(),
-});
+function toGatewayRequest(body: {
+  model: string;
+  messages: Array<{
+    role: "system" | "user" | "assistant" | "tool";
+    content?: string | Array<{ type: "text"; text: string } | { type: "image_url"; image_url: { url: string; detail?: "auto" | "low" | "high" } }> | null;
+    name?: string;
+    tool_call_id?: string;
+    tool_calls?: Array<{
+      id: string;
+      type: "function";
+      function: { name: string; arguments: string | Record<string, unknown> };
+    }>;
+  }>;
+  stream?: boolean;
+  temperature?: number;
+  max_tokens?: number;
+  max_completion_tokens?: number;
+  stop?: string | string[];
+  tools?: ChatCompletionRequest["tools"];
+  tool_choice?: ChatCompletionRequest["tool_choice"];
+  parallel_tool_calls?: boolean;
+  top_p?: number;
+  presence_penalty?: number;
+  frequency_penalty?: number;
+  seed?: number;
+  response_format?: unknown;
+  user?: string;
+}): ChatCompletionRequest {
+  const messages: ChatMessage[] = body.messages.map((message) => ({
+    role: message.role,
+    content: message.content ?? null,
+    ...(message.name ? { name: message.name } : {}),
+    ...(message.tool_call_id ? { tool_call_id: message.tool_call_id } : {}),
+    ...(message.tool_calls
+      ? {
+          tool_calls: message.tool_calls.map((call) => ({
+            id: call.id,
+            type: "function" as const,
+            function: {
+              name: call.function.name,
+              arguments:
+                typeof call.function.arguments === "string"
+                  ? call.function.arguments
+                  : JSON.stringify(call.function.arguments ?? {}),
+            },
+          })),
+        }
+      : {}),
+  }));
 
-const bodySchema = z.object({
-  model: z.string().min(1).max(256),
-  messages: z.array(messageSchema).min(1).max(500),
-  stream: z.boolean().optional().default(false),
-  temperature: z.number().min(0).max(2).optional(),
-  max_tokens: z.number().int().positive().max(128_000).optional(),
-  stop: z.union([z.string(), z.array(z.string())]).optional(),
-  tools: z.array(z.unknown()).optional(),
-  tool_choice: z.unknown().optional(),
-  top_p: z.number().min(0).max(1).optional(),
-  presence_penalty: z.number().optional(),
-  frequency_penalty: z.number().optional(),
-  user: z.string().optional(),
-});
+  return {
+    model: body.model,
+    messages,
+    ...(body.stream ? { stream: true } : {}),
+    ...(body.temperature !== undefined ? { temperature: body.temperature } : {}),
+    ...(body.max_tokens !== undefined ? { max_tokens: body.max_tokens } : {}),
+    ...(body.max_completion_tokens !== undefined
+      ? { max_completion_tokens: body.max_completion_tokens }
+      : {}),
+    ...(body.stop !== undefined ? { stop: body.stop } : {}),
+    ...(body.tools ? { tools: body.tools } : {}),
+    ...(body.tool_choice !== undefined ? { tool_choice: body.tool_choice } : {}),
+    ...(body.parallel_tool_calls !== undefined
+      ? { parallel_tool_calls: body.parallel_tool_calls }
+      : {}),
+    ...(body.top_p !== undefined ? { top_p: body.top_p } : {}),
+    ...(body.presence_penalty !== undefined
+      ? { presence_penalty: body.presence_penalty }
+      : {}),
+    ...(body.frequency_penalty !== undefined
+      ? { frequency_penalty: body.frequency_penalty }
+      : {}),
+    ...(body.seed !== undefined ? { seed: body.seed } : {}),
+    ...(body.response_format !== undefined
+      ? { response_format: body.response_format }
+      : {}),
+    ...(body.user !== undefined ? { user: body.user } : {}),
+  };
+}
 
-async function resolveAuth(req: Request) {
-  const authHeader = req.headers.get("authorization");
-  const dev = await tryAuthenticateDevToken(authHeader);
-  if (dev) return dev;
-
-  if (authHeader?.startsWith("Bearer mabdaa_")) {
-    return authenticateApiKey(authHeader);
-  }
-
-  // Allow session-authenticated browser clients hitting /v1 as well
-  const session = await requireSession();
-  if (session?.user || session?.clerkId) {
-    return sessionToGatewayAuth(session, "api");
-  }
-
-  if (authHeader) {
-    return authenticateApiKey(authHeader);
-  }
-
-  throw new GatewayError("Unauthorized", 401, "auth", false);
+function sseChunk(chunk: StreamChunk): string {
+  return `data: ${JSON.stringify(chunk)}\n\n`;
 }
 
 export async function POST(req: Request) {
+  const requestId = randomUUID();
+  // Populated once rate limiting runs; attached to every later response,
+  // including failures, so clients always see their current limit state.
+  let limitHeaders: Record<string, string> = {};
+
   try {
-    const json = await req.json();
-    const parsed = bodySchema.safeParse(json);
+    // Authenticate and meter before touching the body: unauthenticated callers
+    // never get to spend parse work, and every post-auth failure (including
+    // invalid JSON or a schema violation) carries rate-limit headers.
+    const auth = await resolveGatewayAuth(req);
+    const outcome = await consumeRateLimit(auth, req);
+    limitHeaders = rateLimitHeaders(outcome);
+    if (!outcome.allowed) {
+      try {
+        assertRateLimitAllowed(outcome);
+      } catch (limitError) {
+        return errorResponse(limitError, { requestId, headers: limitHeaders });
+      }
+    }
+
+    let json: unknown;
+    try {
+      json = await req.json();
+    } catch {
+      return errorResponse(new SyntaxError("Invalid JSON"), {
+        requestId,
+        headers: limitHeaders,
+      });
+    }
+
+    const parsed = chatCompletionBodySchema.safeParse(json);
     if (!parsed.success) {
-      return Response.json(
-        {
-          error: {
-            message: parsed.error.message,
-            type: "invalid_request",
-            code: "invalid_request",
-          },
-        },
-        { status: 400 },
-      );
+      return errorResponse(parsed.error, { requestId, headers: limitHeaders });
     }
 
-    const auth = await resolveAuth(req);
     const body = parsed.data;
+    const request = toGatewayRequest(body);
 
-    if (body.stream) {
-      const encoder = new TextEncoder();
-      const stream = new ReadableStream({
-        async start(controller) {
-          try {
-            const gen = gatewayStreamChatCompletion({
-              auth,
-              request: {
-                ...body,
-                messages: body.messages.map((m) => ({
-                  ...m,
-                  content: m.content as string,
-                })),
-                stream: true,
-              },
-              signal: req.signal,
-            });
-
-            for await (const chunk of gen) {
-              controller.enqueue(
-                encoder.encode(`data: ${JSON.stringify(chunk)}\n\n`),
-              );
-            }
-            controller.enqueue(encoder.encode("data: [DONE]\n\n"));
-            controller.close();
-          } catch (err) {
-            const { status, body: errBody } = toOpenAIError(err);
-            // If headers not sent conceptually — emit error event then close
-            controller.enqueue(
-              encoder.encode(
-                `data: ${JSON.stringify({ error: errBody.error, status })}\n\n`,
-              ),
-            );
-            controller.close();
-          }
-        },
+    if (!body.stream) {
+      const result = await gatewayChatCompletion({
+        auth,
+        request,
+        signal: req.signal,
+        requestId,
       });
 
-      return new Response(stream, {
-        headers: {
-          "Content-Type": "text/event-stream; charset=utf-8",
-          "Cache-Control": "no-cache, no-transform",
-          Connection: "keep-alive",
-          "X-Accel-Buffering": "no",
-        },
+      return Response.json(result, {
+        headers: { ...limitHeaders, "X-Request-Id": requestId },
       });
     }
 
-    const result = await gatewayChatCompletion({
+    const generator = gatewayStreamChatCompletion({
       auth,
-      request: {
-        ...body,
-        messages: body.messages.map((m) => ({
-          ...m,
-          content: m.content as string,
-        })),
-        stream: false,
-      },
+      request: { ...request, stream: true },
       signal: req.signal,
+      requestId,
     });
 
-    return Response.json(result);
+    // Buffer until the first content-bearing chunk. The gateway only yields
+    // after a provider committed, so a failure here is a real HTTP error and
+    // no SSE headers have been sent yet.
+    let first: IteratorResult<StreamChunk, unknown>;
+    try {
+      first = await generator.next();
+    } catch (err) {
+      return errorResponse(err, { requestId, headers: limitHeaders });
+    }
+
+    if (first.done) {
+      return errorResponse(
+        new Error("The upstream stream ended without content."),
+        { requestId, headers: limitHeaders },
+      );
+    }
+    const firstChunk: StreamChunk = first.value;
+
+    const encoder = new TextEncoder();
+    const stream = new ReadableStream<Uint8Array>({
+      async start(controller) {
+        const push = (text: string) => {
+          try {
+            controller.enqueue(encoder.encode(text));
+          } catch {
+            // Client disconnected; aborting the generator below stops billing.
+          }
+        };
+
+        push(sseChunk(firstChunk));
+
+        try {
+          while (true) {
+            const next = await generator.next();
+            if (next.done) break;
+            push(sseChunk(next.value));
+          }
+          push("data: [DONE]\n\n");
+        } catch (err) {
+          // Content already reached the customer, so only a stream error is
+          // legal here. Never restart generation on another provider.
+          const normalized = normalizePublicError(err, requestId);
+          push(
+            `data: ${JSON.stringify({
+              error: normalized.body.error,
+            })}\n\n`,
+          );
+        } finally {
+          try {
+            controller.close();
+          } catch {
+            // already closed
+          }
+        }
+      },
+      async cancel() {
+        await generator
+          .return(undefined as unknown as GatewayResultMeta)
+          .catch(() => undefined);
+      },
+    });
+
+    return new Response(stream, {
+      headers: {
+        ...limitHeaders,
+        "Content-Type": "text/event-stream; charset=utf-8",
+        "Cache-Control": "no-cache, no-transform",
+        Connection: "keep-alive",
+        "X-Accel-Buffering": "no",
+        "X-Request-Id": requestId,
+      },
+    });
   } catch (err) {
-    const { status, body } = toOpenAIError(err);
-    return Response.json(body, { status });
+    return errorResponse(err, { requestId, headers: limitHeaders });
   }
 }

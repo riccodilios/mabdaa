@@ -1,9 +1,9 @@
 import { randomUUID } from "crypto";
-import { getAdapters, getAdapter } from "./adapters";
-import { isCircuitOpen, recordFailure, recordSuccess } from "./circuit";
+import { getEnv } from "@/lib/env";
+import { recordFailure, recordSuccess } from "./circuit";
+import { modelKey, recordModelFailure, recordModelSuccess } from "./model-health";
 import {
   resolveModel,
-  findAlternateBackendMapping,
   type CanonicalModel,
 } from "./models";
 import {
@@ -19,50 +19,53 @@ import {
   type GatewayAuthContext,
   type GatewayResultMeta,
   type StreamChunk,
-  type InferenceAdapter,
   type BackendType,
 } from "./types";
+import { normalizePublicError, toOpenAIError as normalizeOpenAIError } from "./errors";
+import {
+  validateCapabilitiesForModel,
+  validateToolRequestShape,
+} from "./tools";
+import {
+  buildRouteCandidates,
+  isAutoModel,
+  type RouteCandidate,
+} from "./routing";
 
 export * from "./types";
 export * from "./models";
+export * from "./errors";
 export { getAdapters, getAdapter } from "./adapters";
-export { getCircuitSnapshot } from "./circuit";
+export { getCircuitSnapshot, probeBackend } from "./circuit";
 export { getUserQuotaSummary, checkAndReserveRequest } from "./quota";
 export { getUsageForUser, aggregateUsage } from "./usage";
+export { buildRouteCandidates, isAutoModel } from "./routing";
+export {
+  chatCompletionBodySchema,
+  messageSchema,
+  toolSchema,
+  toolChoiceSchema,
+} from "./tools";
 
-async function selectAdaptersForModel(
-  model: CanonicalModel,
-): Promise<{ adapters: InferenceAdapter[]; fallbackModel: CanonicalModel | null }> {
-  // Prefer the model's mapped backend. Eligible failover only for the same
-  // portable upstream ID on another real backend (dev multi-backend only).
-  // Never substitute the simulated Test adapter when a real backend exists.
-  const primary = getAdapter(model.routingBackend);
-  const ordered: InferenceAdapter[] = [];
-  let fallbackModel: CanonicalModel | null = null;
-
-  if (primary && !isCircuitOpen(primary.type) && primary.type !== "test") {
-    ordered.push(primary);
+function checkAllowedModel(
+  auth: GatewayAuthContext,
+  requestedModel: string,
+): void {
+  if (
+    auth.allowedModels &&
+    auth.allowedModels.length > 0 &&
+    !auth.allowedModels.includes("*") &&
+    !auth.allowedModels.includes(requestedModel) &&
+    !(isAutoModel(requestedModel) && auth.allowedModels.includes("mabdaa/auto"))
+  ) {
+    throw new GatewayError(
+      "Model not permitted for this API key",
+      403,
+      "auth",
+      false,
+      { code: "permission_denied", param: "model" },
+    );
   }
-
-  const alt = await findAlternateBackendMapping(model);
-  if (alt) {
-    const altAdapter = getAdapter(alt.routingBackend);
-    if (
-      altAdapter &&
-      altAdapter.type !== "test" &&
-      !isCircuitOpen(altAdapter.type) &&
-      !ordered.some((o) => o.type === altAdapter.type)
-    ) {
-      ordered.push(altAdapter);
-      fallbackModel = alt;
-    }
-  }
-
-  if (ordered.length === 0 && primary && primary.type !== "test") {
-    ordered.push(primary);
-  }
-
-  return { adapters: ordered, fallbackModel };
 }
 
 function toUpstreamRequest(
@@ -75,9 +78,215 @@ function toUpstreamRequest(
   };
 }
 
-function isRetryable(err: unknown): boolean {
-  if (err instanceof GatewayError) return err.retryable;
+/**
+ * Retry only failures that another provider could plausibly fix. Invalid
+ * requests, auth errors, unsupported models and customer quota never fan out.
+ */
+function isRetryableFailure(err: unknown, auto: boolean): boolean {
+  if (!(err instanceof GatewayError)) return true;
+  if (err.streamStarted) return false;
+  if (err.category === "cancelled") return false;
+  if (err.category === "auth") return false;
+  if (err.category === "invalid_request") return false;
+  if (err.category === "quota") return false;
+  if (err.retryable) return true;
+  // An Auto-selected upstream model that vanished can be replaced by another
+  // provider; an explicit model request is never substituted.
+  if (auto && err.category === "not_found") return true;
   return false;
+}
+
+function isInfrastructureFailure(err: unknown): boolean {
+  if (!(err instanceof GatewayError)) return true;
+  return (
+    err.category === "timeout" ||
+    err.category === "unavailable" ||
+    err.category === "server_error" ||
+    err.category === "rate_limit"
+  );
+}
+
+function finalGatewayError(
+  lastError: unknown,
+  context: { auto: boolean; attempts: number; started: number },
+): GatewayError {
+  if (
+    lastError instanceof GatewayError &&
+    (lastError.category === "invalid_request" ||
+      lastError.category === "auth" ||
+      // An explicit model that does not exist is a real 404 for the caller.
+      // For Auto the customer asked for "any working model", so a pool whose
+      // last member vanished is an availability failure, not a bad request —
+      // otherwise a broken upstream model name leaks through as the answer to
+      // a request the caller never named.
+      (lastError.category === "not_found" && !context.auto) ||
+      lastError.category === "quota")
+  ) {
+    return lastError;
+  }
+
+  // Every candidate throttled us: keep the upstream retry hint instead of
+  // collapsing to a generic 502. This is still not the customer's own quota.
+  if (lastError instanceof GatewayError && lastError.category === "rate_limit") {
+    const upstreamRetryAfter =
+      typeof (lastError.details as { retryAfterSeconds?: unknown } | undefined)
+        ?.retryAfterSeconds === "number"
+        ? (lastError.details as { retryAfterSeconds: number }).retryAfterSeconds
+        : undefined;
+    return new GatewayError(
+      "All eligible upstream providers are rate limited. Please retry later.",
+      429,
+      "rate_limit",
+      false,
+      {
+        code: "upstream_rate_limited",
+        retryAfterSeconds: upstreamRetryAfter ?? 30,
+        attempts: context.attempts,
+        durationMs: Date.now() - context.started,
+        cause:
+          lastError instanceof Error ? lastError.message.slice(0, 300) : undefined,
+      },
+    );
+  }
+
+  // Auto exhausted its pool with models that no longer exist upstream. This is
+  // an availability failure (502), never the caller's 404.
+  if (context.auto && lastError instanceof GatewayError && lastError.category === "not_found") {
+    return new GatewayError(
+      "No eligible upstream model could serve this request. Please retry.",
+      502,
+      "unavailable",
+      false,
+      {
+        code: "provider_unavailable",
+        attempts: context.attempts,
+        durationMs: Date.now() - context.started,
+        cause:
+          lastError instanceof Error ? lastError.message.slice(0, 300) : undefined,
+      },
+    );
+  }
+
+  const timedOut =
+    lastError instanceof GatewayError && lastError.category === "timeout";
+  const category = timedOut ? "timeout" : "unavailable";
+  const status = timedOut ? 504 : 502;
+  const message = timedOut
+    ? "All eligible upstream providers timed out. Please retry."
+    : context.auto
+      ? "All eligible upstream providers failed. Please retry."
+      : "The upstream provider could not complete the request. Please retry.";
+
+  return new GatewayError(message, status, category, false, {
+    code: timedOut ? "upstream_timeout" : "provider_unavailable",
+    attempts: context.attempts,
+    durationMs: Date.now() - context.started,
+    cause:
+      lastError instanceof Error ? lastError.message.slice(0, 300) : undefined,
+  });
+}
+
+async function safeRecordUsage(
+  ...args: Parameters<typeof recordUsage>
+): Promise<void> {
+  try {
+    await recordUsage(...args);
+  } catch {
+    // Usage accounting must never break a successful completion.
+  }
+}
+
+async function safeProviderEvent(
+  ...args: Parameters<typeof recordProviderEvent>
+): Promise<void> {
+  try {
+    await recordProviderEvent(...args);
+  } catch {
+    // Diagnostics must never break a completion.
+  }
+}
+
+async function resolveRequestModel(request: ChatCompletionRequest) {
+  const auto = isAutoModel(request.model);
+  const model = await resolveModel(request.model);
+  if (!model) {
+    if (auto) {
+      throw new GatewayError(
+        "No inference backends are currently available",
+        503,
+        "unavailable",
+        false,
+      );
+    }
+    throw new GatewayError(
+      `Model not found or unavailable: ${request.model}`,
+      404,
+      "not_found",
+      false,
+      { param: "model", code: "model_not_found" },
+    );
+  }
+  return { auto, model };
+}
+
+async function prepareRoute(params: {
+  auth: GatewayAuthContext;
+  request: ChatCompletionRequest;
+}): Promise<{
+  auto: boolean;
+  model: CanonicalModel;
+  requestedModel: string;
+  candidates: RouteCandidate[];
+}> {
+  validateToolRequestShape(params.request);
+  checkAllowedModel(params.auth, params.request.model);
+
+  const { auto, model } = await resolveRequestModel(params.request);
+  if (!auto) validateCapabilitiesForModel(model, params.request);
+
+  const quota = await checkAndReserveRequest(params.auth.userId);
+  assertQuotaAllowed(quota);
+
+  const candidates = await buildRouteCandidates({
+    model,
+    request: params.request,
+    auto,
+  });
+
+  if (candidates.length === 0) {
+    if (auto && params.request.tools?.length) {
+      throw new GatewayError(
+        "No available model supports tool calling.",
+        400,
+        "invalid_request",
+        false,
+        { param: "tools", code: "unsupported_feature" },
+      );
+    }
+    if (auto) {
+      throw new GatewayError(
+        "No inference backends are currently available",
+        502,
+        "unavailable",
+        true,
+        { code: "provider_unavailable" },
+      );
+    }
+    throw new GatewayError(
+      "No inference backends are available for this model",
+      503,
+      "unavailable",
+      true,
+      { code: "provider_unavailable" },
+    );
+  }
+
+  return {
+    auto,
+    model,
+    requestedModel: auto ? "mabdaa/auto" : model.canonicalId,
+    candidates,
+  };
 }
 
 export async function gatewayChatCompletion(params: {
@@ -85,327 +294,406 @@ export async function gatewayChatCompletion(params: {
   request: ChatCompletionRequest;
   conversationId?: string | null;
   signal?: AbortSignal;
+  /** Reuse the HTTP request id so headers and error bodies always agree. */
+  requestId?: string;
 }): Promise<ChatCompletionResponse> {
-  const requestId = randomUUID();
+  const requestId = params.requestId ?? randomUUID();
   const started = Date.now();
+  const env = getEnv();
+  const deadline = started + env.GATEWAY_TOTAL_TIMEOUT_MS;
 
-  // Model restrictions on API keys
-  if (
-    params.auth.allowedModels &&
-    params.auth.allowedModels.length > 0 &&
-    !params.auth.allowedModels.includes("*") &&
-    !params.auth.allowedModels.includes(params.request.model)
-  ) {
-    throw new GatewayError(
-      "Model not permitted for this API key",
-      403,
-      "auth",
-      false,
-    );
-  }
-
-  const model = await resolveModel(params.request.model);
-  if (!model) {
-    throw new GatewayError(
-      `Model not found or unavailable: ${params.request.model}`,
-      404,
-      "not_found",
-      false,
-    );
-  }
-
-  const quota = await checkAndReserveRequest(params.auth.userId);
-  assertQuotaAllowed(quota);
-
-  const { adapters, fallbackModel } = await selectAdaptersForModel(model);
-  if (adapters.length === 0) {
-    throw new GatewayError(
-      "No inference backends available for this model",
-      503,
-      "unavailable",
-      true,
-    );
-  }
+  const { auto, model, requestedModel, candidates } = await prepareRoute({
+    auth: params.auth,
+    request: params.request,
+  });
 
   let lastError: unknown;
-  for (let i = 0; i < adapters.length; i++) {
-    const adapter = adapters[i]!;
-    const routeModel =
-      adapter.type === model.routingBackend
-        ? model
-        : fallbackModel && fallbackModel.routingBackend === adapter.type
-          ? fallbackModel
-          : model;
+  let attempts = 0;
+
+  for (let i = 0; i < candidates.length; i++) {
+    const candidate = candidates[i]!;
+    attempts += 1;
+    const remaining = Math.max(1_000, deadline - Date.now());
+
     try {
-      const upstream = toUpstreamRequest(params.request, routeModel);
-      const response = await adapter.chatCompletion(upstream, {
+      const upstream = toUpstreamRequest(params.request, candidate.model);
+      const response = await candidate.adapter.chatCompletion(upstream, {
         signal: params.signal,
+        timeoutMs: remaining,
       });
 
-      recordSuccess(adapter.type);
+      recordSuccess(candidate.adapter.type);
+      recordModelSuccess(
+        modelKey(candidate.adapter.type, candidate.model.upstreamModelId),
+      );
       const actualModel =
-        response.mabdaa?.actual_model ?? response.model ?? routeModel.canonicalId;
+        response.mabdaa?.actual_model ??
+        response.model ??
+        candidate.model.upstreamModelId;
 
       const meta: GatewayResultMeta = {
         requestId,
-        backend: adapter.type,
+        backend: candidate.adapter.type,
         provider: response.mabdaa?.provider,
-        requestedModel: model.canonicalId,
+        requestedModel,
         actualModel,
         durationMs: Date.now() - started,
         usage: response.usage,
+        attempts,
       };
 
-      await recordUsage({
+      await safeRecordUsage({
         auth: params.auth,
         meta,
-        conversationId: params.conversationId,
+        conversationId: params.conversationId ?? null,
         status: "success",
         usage: response.usage,
       });
-      await consumeQuota(params.auth.userId, response.usage?.total_tokens ?? 0);
-      await recordProviderEvent({
-        backend: adapter.type,
-        eventType: "completion_success",
+      await consumeQuota(params.auth.userId, response.usage?.total_tokens ?? 0).catch(
+        () => undefined,
+      );
+      await safeProviderEvent({
+        backend: candidate.adapter.type,
+        eventType: i === 0 ? "completion_success" : "completion_success_failover",
         latencyMs: meta.durationMs,
+        metadata: { attempts, model: candidate.model.canonicalId, request_id: requestId },
       });
 
       return {
         ...response,
-        model: model.canonicalId,
+        model: requestedModel,
         mabdaa: {
           request_id: requestId,
-          backend: adapter.type,
+          backend: candidate.adapter.type,
           provider: response.mabdaa?.provider,
           actual_model: actualModel,
-          requested_model: model.canonicalId,
-          ...(adapter.type !== model.routingBackend
-            ? { fallback_backend: adapter.type }
-            : {}),
+          requested_model: requestedModel,
+          attempts,
+          ...(i > 0 ? { fallback_backend: candidate.adapter.type } : {}),
         },
       };
     } catch (err) {
       lastError = err;
-      recordFailure(adapter.type);
-      await recordProviderEvent({
-        backend: adapter.type,
-        eventType: "completion_error",
+
+      if (isInfrastructureFailure(err)) {
+        recordFailure(candidate.adapter.type, {
+          status: err instanceof GatewayError ? err.status : 502,
+          retryable: true,
+        });
+        recordModelFailure(
+          modelKey(candidate.adapter.type, candidate.model.upstreamModelId),
+        );
+      } else if (
+        err instanceof GatewayError &&
+        (err.category === "not_found" || err.category === "rate_limit")
+      ) {
+        // A model that vanished upstream or is throttled should not lead the
+        // next Auto plan either, even though the backend stays in rotation.
+        recordModelFailure(
+          modelKey(candidate.adapter.type, candidate.model.upstreamModelId),
+        );
+      }
+      await safeProviderEvent({
+        backend: candidate.adapter.type,
+        eventType: i === 0 ? "completion_error" : "completion_error_failover",
         error: err instanceof Error ? err.message : String(err),
         latencyMs: Date.now() - started,
+        metadata: {
+          attempts,
+          model: candidate.model.canonicalId,
+          request_id: requestId,
+          category: err instanceof GatewayError ? err.category : "unknown",
+        },
       });
 
-      if (!isRetryable(err) || i === adapters.length - 1) {
+      if (!isRetryableFailure(err, auto) || i === candidates.length - 1) {
+        break;
+      }
+
+      if (Date.now() >= deadline) {
+        lastError = new GatewayError(
+          "Gateway request budget exhausted",
+          504,
+          "timeout",
+          false,
+        );
         break;
       }
     }
   }
 
-  const meta: GatewayResultMeta = {
-    requestId,
-    backend: (adapters[0]?.type ?? model.routingBackend) as BackendType,
-    requestedModel: model.canonicalId,
-    actualModel: model.canonicalId,
-    durationMs: Date.now() - started,
-  };
-
-  const category =
-    lastError instanceof GatewayError ? lastError.category : "unknown";
-  await recordUsage({
-    auth: params.auth,
-    meta,
-    conversationId: params.conversationId,
-    status: category === "quota" ? "quota_exceeded" : "error",
-    errorCategory: category,
-    errorMessage: lastError instanceof Error ? lastError.message : String(lastError),
+  const finalError = finalGatewayError(lastError, {
+    auto,
+    attempts,
+    started,
   });
 
-  if (lastError instanceof GatewayError) throw lastError;
-  throw new GatewayError(
-    lastError instanceof Error ? lastError.message : "Inference failed",
-    502,
-    "server_error",
-    true,
-  );
+  await safeRecordUsage({
+    auth: params.auth,
+    meta: {
+      requestId,
+      backend: (candidates[0]?.adapter.type ?? model.routingBackend) as BackendType,
+      requestedModel,
+      actualModel: model.upstreamModelId,
+      durationMs: Date.now() - started,
+      attempts,
+    },
+    conversationId: params.conversationId ?? null,
+    status: "error",
+    errorCategory: finalError.category,
+    errorMessage: finalError.message,
+  });
+
+  throw finalError;
+}
+
+type StreamState = {
+  committed: boolean;
+  buffer: StreamChunk[];
+  usage?: StreamChunk["usage"];
+  actualModel: string;
+};
+
+function chunkHasContent(chunk: StreamChunk): boolean {
+  return chunk.choices.some((choice) => {
+    const delta = choice.delta;
+    return (
+      (typeof delta.content === "string" && delta.content.length > 0) ||
+      (Array.isArray(delta.tool_calls) && delta.tool_calls.length > 0) ||
+      (typeof delta.refusal === "string" && delta.refusal.length > 0) ||
+      choice.finish_reason !== null
+    );
+  });
 }
 
 /**
- * Streaming path: backend selection completes before any content is forwarded.
- * Once content has been sent, we do not switch providers (avoids duplicate output / bad billing).
+ * Streaming path with failover before the first content chunk.
+ *
+ * The generator does not yield anything until it has either:
+ *  - received a content-bearing chunk from an upstream (commit), or
+ *  - exhausted candidates (throws a normalized GatewayError).
+ *
+ * That lets the HTTP route return a real error status before SSE headers are
+ * sent. Once committed, a later failure is surfaced as a stream error and never
+ * restarted against another provider (avoids duplicate output/billing).
  */
 export async function* gatewayStreamChatCompletion(params: {
   auth: GatewayAuthContext;
   request: ChatCompletionRequest;
   conversationId?: string | null;
   signal?: AbortSignal;
+  requestId?: string;
 }): AsyncGenerator<StreamChunk, GatewayResultMeta, unknown> {
-  const requestId = randomUUID();
+  const requestId = params.requestId ?? randomUUID();
   const started = Date.now();
+  const env = getEnv();
+  const deadline = started + env.GATEWAY_TOTAL_TIMEOUT_MS;
 
-  if (
-    params.auth.allowedModels &&
-    params.auth.allowedModels.length > 0 &&
-    !params.auth.allowedModels.includes("*") &&
-    !params.auth.allowedModels.includes(params.request.model)
-  ) {
-    throw new GatewayError(
-      "Model not permitted for this API key",
-      403,
-      "auth",
-      false,
-    );
-  }
+  const { auto, model, requestedModel, candidates } = await prepareRoute({
+    auth: params.auth,
+    request: { ...params.request, stream: true },
+  });
 
-  const model = await resolveModel(params.request.model);
-  if (!model) {
-    throw new GatewayError(
-      `Model not found or unavailable: ${params.request.model}`,
-      404,
-      "not_found",
-      false,
-    );
-  }
-
-  const quota = await checkAndReserveRequest(params.auth.userId);
-  assertQuotaAllowed(quota);
-
-  const { adapters, fallbackModel } = await selectAdaptersForModel(model);
-  if (adapters.length === 0) {
-    throw new GatewayError(
-      "No inference backends available for this model",
-      503,
-      "unavailable",
-      true,
-    );
-  }
-
-  let selected: InferenceAdapter | null = null;
-  let selectedModel: CanonicalModel = model;
   let lastError: unknown;
+  let attempts = 0;
 
-  // Select a healthy adapter BEFORE streaming any content
-  for (const adapter of adapters) {
+  for (let i = 0; i < candidates.length; i++) {
+    const candidate = candidates[i]!;
+    attempts += 1;
+    const remaining = Math.max(1_000, deadline - Date.now());
+    const state: StreamState = {
+      committed: false,
+      buffer: [],
+      actualModel: candidate.model.upstreamModelId,
+    };
+
+    const upstream = toUpstreamRequest(
+      { ...params.request, stream: true },
+      candidate.model,
+    );
+    const generator = candidate.adapter.streamChatCompletion(upstream, {
+      signal: params.signal,
+      timeoutMs: remaining,
+    });
+
     try {
-      const health = await adapter.healthCheck();
-      if (!health.healthy && adapters.length > 1) {
-        recordFailure(adapter.type);
-        continue;
+      while (true) {
+        const next = await generator.next();
+        if (next.done) break;
+        const chunk = next.value;
+        if (chunk.model) state.actualModel = chunk.model;
+        if (chunk.usage) state.usage = chunk.usage;
+
+        if (!state.committed) {
+          state.buffer.push(chunk);
+          if (chunkHasContent(chunk)) {
+            state.committed = true;
+            for (const buffered of state.buffer) {
+              yield { ...buffered, model: requestedModel };
+            }
+            state.buffer = [];
+          }
+          continue;
+        }
+
+        yield { ...chunk, model: requestedModel };
       }
-      selected = adapter;
-      selectedModel =
-        adapter.type === model.routingBackend
-          ? model
-          : fallbackModel && fallbackModel.routingBackend === adapter.type
-            ? fallbackModel
-            : model;
-      break;
+
+      if (!state.committed) {
+        // A stream that ended without content is not a usable completion.
+        throw new GatewayError(
+          "Upstream stream ended before producing content",
+          502,
+          "server_error",
+          true,
+        );
+      }
+
+      recordSuccess(candidate.adapter.type);
+      recordModelSuccess(
+        modelKey(candidate.adapter.type, candidate.model.upstreamModelId),
+      );
+      const meta: GatewayResultMeta = {
+        requestId,
+        backend: candidate.adapter.type,
+        requestedModel,
+        actualModel: state.actualModel,
+        durationMs: Date.now() - started,
+        usage: state.usage,
+        attempts,
+      };
+
+      await safeRecordUsage({
+        auth: params.auth,
+        meta,
+        conversationId: params.conversationId ?? null,
+        status: "success",
+        usage: state.usage,
+      });
+      await consumeQuota(params.auth.userId, state.usage?.total_tokens ?? 0).catch(
+        () => undefined,
+      );
+      await safeProviderEvent({
+        backend: candidate.adapter.type,
+        eventType:
+          i === 0 ? "stream_success" : "stream_success_failover",
+        latencyMs: meta.durationMs,
+        metadata: { attempts, model: candidate.model.canonicalId, request_id: requestId },
+      });
+
+      return meta;
     } catch (err) {
       lastError = err;
-      recordFailure(adapter.type);
+
+      if (state.committed) {
+        // Content already reached the client: never restart another provider.
+        recordFailure(candidate.adapter.type, {
+          status: err instanceof GatewayError ? err.status : 502,
+          retryable: true,
+        });
+        const interrupted = new GatewayError(
+          "The upstream stream was interrupted after content was delivered.",
+          err instanceof GatewayError && err.category === "timeout" ? 504 : 502,
+          err instanceof GatewayError && err.category === "timeout"
+            ? "timeout"
+            : "server_error",
+          false,
+          { code: "stream_interrupted", request_id: requestId },
+          true,
+        );
+        await safeRecordUsage({
+          auth: params.auth,
+          meta: {
+            requestId,
+            backend: candidate.adapter.type,
+            requestedModel,
+            actualModel: state.actualModel,
+            durationMs: Date.now() - started,
+            usage: state.usage,
+            attempts,
+          },
+          conversationId: params.conversationId ?? null,
+          status: "error",
+          errorCategory: interrupted.category,
+          errorMessage: interrupted.message,
+        });
+        await safeProviderEvent({
+          backend: candidate.adapter.type,
+          eventType: "stream_interrupted",
+          error: err instanceof Error ? err.message : String(err),
+          latencyMs: Date.now() - started,
+          metadata: { attempts, request_id: requestId },
+        });
+        throw interrupted;
+      }
+
+      // Nothing has been sent to the client yet; failover is safe.
+      state.buffer = [];
+      if (isInfrastructureFailure(err)) {
+        recordFailure(candidate.adapter.type, {
+          status: err instanceof GatewayError ? err.status : 502,
+          retryable: true,
+        });
+        recordModelFailure(
+          modelKey(candidate.adapter.type, candidate.model.upstreamModelId),
+        );
+      } else if (
+        err instanceof GatewayError &&
+        (err.category === "not_found" || err.category === "rate_limit")
+      ) {
+        recordModelFailure(
+          modelKey(candidate.adapter.type, candidate.model.upstreamModelId),
+        );
+      }
+      await safeProviderEvent({
+        backend: candidate.adapter.type,
+        eventType: i === 0 ? "stream_error" : "stream_error_failover",
+        error: err instanceof Error ? err.message : String(err),
+        latencyMs: Date.now() - started,
+        metadata: { attempts, request_id: requestId },
+      });
+
+      if (!isRetryableFailure(err, auto) || i === candidates.length - 1) break;
+      if (Date.now() >= deadline) {
+        lastError = new GatewayError(
+          "Gateway request budget exhausted",
+          504,
+          "timeout",
+          false,
+        );
+        break;
+      }
+    } finally {
+      await generator.return(undefined).catch(() => undefined);
     }
   }
 
-  if (!selected) {
-    throw (
-      lastError instanceof GatewayError
-        ? lastError
-        : new GatewayError("No healthy backend", 503, "unavailable", true)
-    );
-  }
-
-  const upstream = toUpstreamRequest(params.request, selectedModel);
-  let usage = undefined;
-  let actualModel = model.upstreamModelId;
-  let contentStarted = false;
-
-  try {
-    for await (const chunk of selected.streamChatCompletion(upstream, {
-      signal: params.signal,
-    })) {
-      contentStarted = true;
-      if (chunk.model) actualModel = chunk.model;
-      if (chunk.usage) usage = chunk.usage;
-      yield {
-        ...chunk,
-        model: model.canonicalId,
-      };
-    }
-    recordSuccess(selected.type);
-  } catch (err) {
-    if (!contentStarted && isRetryable(err)) {
-      // Could try next adapter only if no content sent — but we already selected.
-      // Policy: do not restart after content. If nothing sent, rethrow for caller.
-      recordFailure(selected.type);
-    } else {
-      recordFailure(selected.type);
-    }
-
-    const meta: GatewayResultMeta = {
-      requestId,
-      backend: selected.type,
-      requestedModel: model.canonicalId,
-      actualModel,
-      durationMs: Date.now() - started,
-    };
-    await recordUsage({
-      auth: params.auth,
-      meta,
-      conversationId: params.conversationId,
-      status: "error",
-      errorCategory: err instanceof GatewayError ? err.category : "unknown",
-      errorMessage: err instanceof Error ? err.message : String(err),
-    });
-    throw err;
-  }
-
-  const meta: GatewayResultMeta = {
-    requestId,
-    backend: selected.type,
-    requestedModel: model.canonicalId,
-    actualModel,
-    durationMs: Date.now() - started,
-    usage,
-  };
-
-  await recordUsage({
+  const finalError = finalGatewayError(lastError, {
+    auto,
+    attempts,
+    started,
+  });
+  await safeRecordUsage({
     auth: params.auth,
-    meta,
-    conversationId: params.conversationId,
-    status: "success",
-    usage,
-  });
-  await consumeQuota(params.auth.userId, usage?.total_tokens ?? 0);
-  await recordProviderEvent({
-    backend: selected.type,
-    eventType: "stream_success",
-    latencyMs: meta.durationMs,
-  });
-
-  return meta;
-}
-
-export function toOpenAIError(err: unknown) {
-  if (err instanceof GatewayError) {
-    return {
-      status: err.status,
-      body: {
-        error: {
-          message: err.message,
-          type: err.category,
-          code: err.category,
-          param: null,
-        },
-      },
-    };
-  }
-  return {
-    status: 500,
-    body: {
-      error: {
-        message: "Internal server error",
-        type: "server_error",
-        code: "server_error",
-        param: null,
-      },
+    meta: {
+      requestId,
+      backend: (candidates[0]?.adapter.type ?? model.routingBackend) as BackendType,
+      requestedModel,
+      actualModel: model.upstreamModelId,
+      durationMs: Date.now() - started,
+      attempts,
     },
-  };
+    conversationId: params.conversationId ?? null,
+    status: "error",
+    errorCategory: finalError.category,
+    errorMessage: finalError.message,
+  });
+  throw finalError;
 }
+
+/** @deprecated Use normalizePublicError/errorResponse from ./errors. */
+export function toOpenAIError(err: unknown) {
+  return normalizeOpenAIError(err);
+}
+
+export { normalizePublicError };

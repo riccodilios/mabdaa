@@ -7,17 +7,44 @@ export type BackendType =
   | "native"
   | "test";
 
-export type ChatMessage = {
-  role: "system" | "user" | "assistant" | "tool";
-  content: string | ContentPart[];
-  name?: string;
-  tool_call_id?: string;
-  tool_calls?: unknown[];
+export type ToolFunctionDefinition = {
+  name: string;
+  description?: string;
+  parameters?: Record<string, unknown>;
+  strict?: boolean;
+};
+
+export type ToolDefinition = {
+  type: "function";
+  function: ToolFunctionDefinition;
+};
+
+export type ToolChoice =
+  | "auto"
+  | "none"
+  | "required"
+  | { type: "function"; function: { name: string } };
+
+export type ToolCall = {
+  id: string;
+  type: "function";
+  function: {
+    name: string;
+    arguments: string;
+  };
 };
 
 export type ContentPart =
   | { type: "text"; text: string }
   | { type: "image_url"; image_url: { url: string; detail?: string } };
+
+export type ChatMessage = {
+  role: "system" | "user" | "assistant" | "tool";
+  content: string | ContentPart[] | null;
+  name?: string;
+  tool_call_id?: string;
+  tool_calls?: ToolCall[];
+};
 
 export type ChatCompletionRequest = {
   model: string;
@@ -25,12 +52,16 @@ export type ChatCompletionRequest = {
   stream?: boolean;
   temperature?: number;
   max_tokens?: number;
+  max_completion_tokens?: number;
   stop?: string | string[];
-  tools?: unknown[];
-  tool_choice?: unknown;
+  tools?: ToolDefinition[];
+  tool_choice?: ToolChoice;
+  parallel_tool_calls?: boolean;
   top_p?: number;
   presence_penalty?: number;
   frequency_penalty?: number;
+  seed?: number;
+  response_format?: unknown;
   user?: string;
 };
 
@@ -46,7 +77,8 @@ export type ChatCompletionChoice = {
   message: {
     role: "assistant";
     content: string | null;
-    tool_calls?: unknown[];
+    tool_calls?: ToolCall[];
+    refusal?: string | null;
   };
   finish_reason: string | null;
 };
@@ -65,6 +97,17 @@ export type ChatCompletionResponse = {
     actual_model: string;
     requested_model: string;
     fallback_backend?: BackendType;
+    attempts?: number;
+  };
+};
+
+export type StreamToolCallDelta = {
+  index: number;
+  id?: string;
+  type?: "function";
+  function?: {
+    name?: string;
+    arguments?: string;
   };
 };
 
@@ -78,7 +121,8 @@ export type StreamChunk = {
     delta: {
       role?: "assistant";
       content?: string | null;
-      tool_calls?: unknown[];
+      tool_calls?: StreamToolCallDelta[];
+      refusal?: string | null;
     };
     finish_reason: string | null;
   }>;
@@ -111,6 +155,7 @@ export type AdapterErrorCategory =
   | "timeout"
   | "unavailable"
   | "server_error"
+  | "cancelled"
   | "unknown";
 
 export class GatewayError extends Error {
@@ -120,6 +165,8 @@ export class GatewayError extends Error {
     public category: AdapterErrorCategory,
     public retryable: boolean = false,
     public details?: unknown,
+    /** Set when a stream already delivered content before failing. */
+    public streamStarted: boolean = false,
   ) {
     super(message);
     this.name = "GatewayError";
@@ -149,6 +196,8 @@ export type GatewayAuthContext = {
   plan: string;
   source: "chat" | "api";
   allowedModels?: string[] | null;
+  /** Per-key override from api_keys.rate_limit_rpm. */
+  rateLimitRpm?: number | null;
 };
 
 export type GatewayResultMeta = {
@@ -159,4 +208,5 @@ export type GatewayResultMeta = {
   actualModel: string;
   durationMs: number;
   usage?: UsageInfo;
+  attempts?: number;
 };

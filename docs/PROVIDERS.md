@@ -47,6 +47,40 @@ Models are **not invented**. Only IDs returned by the configured backends are re
 | FreeLLMAPI | `FREELLMAPI_BASE_URL`, `FREELLMAPI_API_KEY` | Works in local or production |
 | Test | `GATEWAY_ENABLE_TEST_ADAPTER=true` | Simulated echo; never counts as real inference proof |
 
+## Capability metadata
+
+`GET /models` is the source of truth for what each model may be asked to do.
+
+| Field | Meaning |
+| --- | --- |
+| `capabilities.toolCalling` | OpenAI-style `tools` / `tool_choice` supported |
+| `capabilities.streamingToolCalls` | tool-call deltas supported while streaming |
+| `capabilities.vision` | image parts accepted |
+| `supported_parameters` | OpenRouter-style list (`tools`, `tool_choice`, …) |
+
+Inference order: explicit adapter hints → upstream metadata (`supports_tools`,
+`supported_parameters`, `features`, `modalities`) → conservative family inference (only for
+adapters that opt in) → `false`.
+
+- Groq: only documented tool families are marked capable (`llama-3.x`, `llama-4`,
+  `openai/gpt-oss-*`, `kimi-k2`, `qwen3`, `groq/compound`).
+- FreeLLMAPI / OmniRoute: depend on the upstream catalogue metadata. Family names alone do
+  not set `toolCalling`.
+- Non-chat IDs (embeddings, rerank, whisper, TTS, moderation, image) are never advertised as
+  text/tool models.
+
+A request for tools on a model without `toolCalling` returns HTTP 400 (`unsupported_feature`)
+instead of sending unsupported fields upstream. This metadata must be verified against a
+live upstream before being relied on — see the verification note below.
+
+## Verification status
+
+The adapter contract is covered by automated tests against a fake OpenAI-compatible
+upstream (`src/lib/gateway/tools.test.ts`, `sdk-compat.test.ts`). A live tool-calling check
+requires a reachable FreeLLMAPI/OmniRoute instance and valid credentials; when those are not
+reachable from the build host, live verification must be repeated before claiming a specific
+real model supports tools.
+
 ## Fail-closed behavior
 
 - No configured real backend → accurate error / health warning.

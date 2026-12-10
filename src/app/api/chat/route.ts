@@ -1,11 +1,20 @@
+import { randomUUID } from "crypto";
 import { z } from "zod";
 import {
   gatewayStreamChatCompletion,
   gatewayChatCompletion,
-  toOpenAIError,
+  errorResponse,
+  normalizePublicError,
+  type GatewayResultMeta,
+  type StreamChunk,
 } from "@/lib/gateway";
-import { requireSession, sessionToGatewayAuth } from "@/lib/auth/session";
-import { tryAuthenticateDevToken } from "@/lib/auth/dev-token";
+import { resolveGatewayAuth } from "@/lib/auth/request-auth";
+import { requireSession } from "@/lib/auth/session";
+import {
+  assertRateLimitAllowed,
+  consumeRateLimit,
+  rateLimitHeaders,
+} from "@/lib/rate-limit";
 import { tryGetDb } from "@/lib/db";
 import { conversations, messages } from "@/lib/db/schema";
 import { and, eq } from "drizzle-orm";
@@ -30,27 +39,38 @@ const bodySchema = z.object({
 });
 
 export async function POST(req: Request) {
-  const session = await requireSession();
-  const devAuth = await tryAuthenticateDevToken(
-    req.headers.get("authorization"),
-  );
-  if (!session && !devAuth) {
-    return Response.json({ error: { message: "Unauthorized" } }, { status: 401 });
-  }
+  const requestId = randomUUID();
+  let limitHeaders: Record<string, string> = {};
 
   try {
-    const json = await req.json();
-    const parsed = bodySchema.safeParse(json);
-    if (!parsed.success) {
-      return Response.json(
-        { error: { message: parsed.error.message } },
-        { status: 400 },
-      );
+    // Same order as /v1/chat/completions: auth and metering precede body
+    // parsing so validation failures still expose rate-limit state.
+    const auth = await resolveGatewayAuth(req, "chat");
+    const outcome = await consumeRateLimit(auth, req);
+    limitHeaders = { ...rateLimitHeaders(outcome), "X-Request-Id": requestId };
+    if (!outcome.allowed) {
+      try {
+        assertRateLimitAllowed(outcome);
+      } catch (limitError) {
+        return errorResponse(limitError, { requestId, headers: limitHeaders });
+      }
     }
 
-    const auth = devAuth
-      ? { ...devAuth, source: "chat" as const }
-      : sessionToGatewayAuth(session!, "chat");
+    let json: unknown;
+    try {
+      json = await req.json();
+    } catch {
+      return errorResponse(new SyntaxError("Invalid JSON"), {
+        requestId,
+        headers: limitHeaders,
+      });
+    }
+
+    const parsed = bodySchema.safeParse(json);
+    if (!parsed.success) {
+      return errorResponse(parsed.error, { requestId, headers: limitHeaders });
+    }
+
     const {
       model,
       messages: msgs,
@@ -59,12 +79,13 @@ export async function POST(req: Request) {
       temporary,
     } = parsed.data;
 
+    const session = temporary ? null : await requireSession();
+    const sessionUser = session?.user ?? null;
+
     // Persist user message when DB + conversation available (skip temporary)
     const db = temporary ? null : tryGetDb();
     let convId = temporary ? null : (conversationId ?? null);
     let convTitle: string | undefined;
-
-    const sessionUser = session?.user ?? null;
 
     if (db && sessionUser) {
       if (!convId) {
@@ -93,9 +114,9 @@ export async function POST(req: Request) {
           )
           .limit(1);
         if (!owned[0]) {
-          return Response.json(
-            { error: { message: "Conversation not found" } },
-            { status: 404 },
+          return errorResponse(
+            new Error("Conversation not found"),
+            { requestId, headers: limitHeaders },
           );
         }
       }
@@ -117,6 +138,7 @@ export async function POST(req: Request) {
         request: { model, messages: msgs, stream: false },
         conversationId: convId,
         signal: req.signal,
+        requestId,
       });
 
       if (db && convId && sessionUser) {
@@ -137,44 +159,74 @@ export async function POST(req: Request) {
           .where(eq(conversations.id, convId));
       }
 
-      return Response.json({ ...result, conversationId: convId });
+      return Response.json(
+        { ...result, conversationId: convId },
+        { headers: limitHeaders },
+      );
     }
 
-    const encoder = new TextEncoder();
-    let fullContent = "";
-    let metaBackend: string | undefined;
-    let metaActual: string | undefined;
-    let usage: { prompt_tokens?: number; completion_tokens?: number; total_tokens?: number } | undefined;
+    const generator = gatewayStreamChatCompletion({
+      auth,
+      request: { model, messages: msgs, stream: true },
+      conversationId: convId,
+      signal: req.signal,
+      requestId,
+    });
 
-    const readable = new ReadableStream({
+    // Wait for the first committed chunk so a provider outage becomes a real
+    // HTTP error before any SSE headers are flushed.
+    let first: IteratorResult<StreamChunk, GatewayResultMeta>;
+    try {
+      first = await generator.next();
+    } catch (err) {
+      return errorResponse(err, { requestId, headers: limitHeaders });
+    }
+
+    if (first.done) {
+      return errorResponse(
+        new Error("The upstream stream ended without content."),
+        { requestId, headers: limitHeaders },
+      );
+    }
+    const firstChunk: StreamChunk = first.value;
+
+    const encoder = new TextEncoder();
+    const readable = new ReadableStream<Uint8Array>({
       async start(controller) {
         const send = (event: string, data: unknown) => {
-          controller.enqueue(
-            encoder.encode(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`),
-          );
+          try {
+            controller.enqueue(
+              encoder.encode(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`),
+            );
+          } catch {
+            // Client disconnected.
+          }
         };
+
+        let fullContent = "";
+        let meta: GatewayResultMeta | undefined;
 
         try {
           if (convId) send("conversation", { id: convId, title: convTitle });
 
-          const gen = gatewayStreamChatCompletion({
-            auth,
-            request: { model, messages: msgs, stream: true },
-            conversationId: convId,
-            signal: req.signal,
-          });
-
-          for await (const chunk of gen) {
+          const handleChunk = (chunk: StreamChunk) => {
             const delta = chunk.choices[0]?.delta?.content;
             if (delta) {
               fullContent += delta;
               send("token", { content: delta });
             }
-            if (chunk.model) metaActual = chunk.model;
-            if (chunk.usage) usage = chunk.usage;
-          }
+          };
 
-          metaBackend = "streamed";
+          handleChunk(firstChunk);
+
+          while (true) {
+            const next = await generator.next();
+            if (next.done) {
+              meta = next.value;
+              break;
+            }
+            handleChunk(next.value);
+          }
 
           if (db && convId && sessionUser) {
             await db.insert(messages).values({
@@ -182,11 +234,11 @@ export async function POST(req: Request) {
               role: "assistant",
               content: fullContent,
               modelId: model,
-              actualModelId: metaActual,
-              backend: metaBackend,
-              inputTokens: usage?.prompt_tokens,
-              outputTokens: usage?.completion_tokens,
-              totalTokens: usage?.total_tokens,
+              actualModelId: meta?.actualModel,
+              backend: meta?.backend,
+              inputTokens: meta?.usage?.prompt_tokens,
+              outputTokens: meta?.usage?.completion_tokens,
+              totalTokens: meta?.usage?.total_tokens,
             });
             await db
               .update(conversations)
@@ -197,26 +249,39 @@ export async function POST(req: Request) {
           send("done", {
             conversationId: convId,
             content: fullContent,
-            usage,
+            usage: meta?.usage,
+            model: meta?.actualModel,
+            backend: meta?.backend,
           });
-          controller.close();
         } catch (err) {
-          const { body } = toOpenAIError(err);
-          send("error", body.error);
-          controller.close();
+          // After content has been streamed we can only report the failure.
+          const normalized = normalizePublicError(err, requestId);
+          send("error", normalized.body.error);
+        } finally {
+          try {
+            controller.close();
+          } catch {
+            // already closed
+          }
         }
+      },
+      async cancel() {
+        await generator
+          .return(undefined as unknown as GatewayResultMeta)
+          .catch(() => undefined);
       },
     });
 
     return new Response(readable, {
       headers: {
+        ...limitHeaders,
         "Content-Type": "text/event-stream; charset=utf-8",
         "Cache-Control": "no-cache, no-transform",
         Connection: "keep-alive",
+        "X-Accel-Buffering": "no",
       },
     });
   } catch (err) {
-    const { status, body } = toOpenAIError(err);
-    return Response.json(body, { status });
+    return errorResponse(err, { requestId, headers: limitHeaders });
   }
 }

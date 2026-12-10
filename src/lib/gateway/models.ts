@@ -4,6 +4,10 @@ import { models, type ModelCapabilities } from "@/lib/db/schema";
 import type { BackendType, DiscoveredModel } from "./types";
 import { getAdapters, getRealAdapters, hasRealInferenceConfigured } from "./adapters";
 import { getEnv } from "@/lib/env";
+import {
+  BASE_CAPABILITIES,
+  normalizeCapabilities,
+} from "./capabilities";
 
 export type CanonicalModel = {
   canonicalId: string;
@@ -21,18 +25,7 @@ export type CanonicalModel = {
   simulated?: boolean;
 };
 
-const DEFAULT_CAPS: ModelCapabilities = {
-  text: true,
-  streaming: true,
-  vision: false,
-  fileInput: false,
-  toolCalling: false,
-  webSearch: false,
-  imageGeneration: false,
-  audioInput: false,
-  audioOutput: false,
-  embeddings: false,
-};
+const DEFAULT_CAPS: ModelCapabilities = BASE_CAPABILITIES;
 
 /** In-memory fallback when DB is unavailable (dev without Neon). */
 let memoryRegistry: CanonicalModel[] = [];
@@ -55,7 +48,7 @@ function mapDiscovered(
     provider: m.provider,
     upstreamModelId: m.upstreamId,
     routingBackend: backend,
-    capabilities: { ...DEFAULT_CAPS, ...m.capabilities },
+    capabilities: normalizeCapabilities({ ...DEFAULT_CAPS, ...m.capabilities }),
     contextLimit: m.contextLimit ?? null,
     tier: backend === "test" ? "simulated" : "free",
     enabled: true,
@@ -191,27 +184,51 @@ function filterForCatalogue(all: CanonicalModel[]): CanonicalModel[] {
       m.available &&
       configuredBackends.has(m.routingBackend),
   );
-  const freellmapi = configuredReal.filter(
-    (m) => m.routingBackend === "freellmapi",
-  );
-  // Northflank OmniRoute is headless and its free Cloudflare Playground
-  // upstream needs Playwright, so OmniRoute chat currently 503s. Prefer the
-  // working FreeLLMAPI catalogue for the public UI until OmniRoute has a
-  // browser-capable or otherwise working free chat path.
-  if (freellmapi.length > 0) {
-    return freellmapi;
-  }
-  const omniroute = configuredReal.filter(
-    (m) => m.routingBackend === "omniroute",
-  );
-  const real = omniroute.length > 0 ? omniroute : configuredReal;
-  if (real.length > 0) {
-    // Production / normal path: only real models in the public catalogue.
-    // Simulated models remain resolvable by exact ID when explicitly enabled.
-    return real;
+
+  if (configuredReal.length > 0) {
+    // Every configured real backend stays discoverable. Auto failover needs
+    // the full multi-provider pool; suppressing a configured backend here
+    // would turn Auto into a single-provider proxy.
+    return configuredReal;
   }
   // No real backends — allow simulated catalogue only if test adapter enabled
   return all.filter((m) => m.enabled && m.available);
+}
+
+/**
+ * Models that may serve requests right now, across every configured real
+ * backend. This deliberately ignores presentation preferences so Auto can
+ * fail over to another provider.
+ */
+export async function listRoutableModels(): Promise<CanonicalModel[]> {
+  const configuredBackends = new Set(getRealAdapters().map((a) => a.type));
+  return (await listEnabledModels({ includeSimulated: true })).filter(
+    (m) =>
+      !m.simulated &&
+      m.routingBackend !== "test" &&
+      m.enabled &&
+      m.available &&
+      configuredBackends.has(m.routingBackend),
+  );
+}
+
+export function getAutoCapabilities(
+  models: CanonicalModel[],
+): ModelCapabilities {
+  return {
+    ...BASE_CAPABILITIES,
+    text: models.some((m) => m.capabilities.text),
+    streaming: models.some((m) => m.capabilities.streaming),
+    vision: models.some((m) => m.capabilities.vision),
+    fileInput: models.some((m) => m.capabilities.fileInput),
+    toolCalling: models.some((m) => m.capabilities.toolCalling),
+    streamingToolCalls: models.some((m) => m.capabilities.streamingToolCalls),
+    webSearch: models.some((m) => m.capabilities.webSearch),
+    imageGeneration: models.some((m) => m.capabilities.imageGeneration),
+    audioInput: models.some((m) => m.capabilities.audioInput),
+    audioOutput: models.some((m) => m.capabilities.audioOutput),
+    embeddings: models.some((m) => m.capabilities.embeddings),
+  };
 }
 
 export async function listEnabledModels(opts?: {
@@ -249,7 +266,7 @@ export async function listEnabledModels(opts?: {
     provider: r.provider,
     upstreamModelId: r.upstreamModelId,
     routingBackend: r.routingBackend as BackendType,
-    capabilities: r.capabilities,
+    capabilities: normalizeCapabilities(r.capabilities),
     contextLimit: r.contextLimit,
     tier: r.tier,
     enabled: r.enabled,
@@ -369,18 +386,23 @@ function isPortableUpstreamId(upstreamId: string): boolean {
 export async function findAlternateBackendMapping(
   model: CanonicalModel,
 ): Promise<CanonicalModel | null> {
-  if (!isPortableUpstreamId(model.upstreamModelId)) return null;
+  return (await findAlternateBackendMappings(model))[0] ?? null;
+}
 
-  const all = await listEnabledModels({ includeSimulated: true });
-  return (
-    all.find(
-      (m) =>
-        m.upstreamModelId === model.upstreamModelId &&
-        m.routingBackend !== model.routingBackend &&
-        m.routingBackend !== "test" &&
-        m.available &&
-        m.enabled,
-    ) ?? null
+/**
+ * All other configured real backends that serve the exact same portable
+ * upstream model ID. Used for explicit-model failover without substituting a
+ * different model.
+ */
+export async function findAlternateBackendMappings(
+  model: CanonicalModel,
+): Promise<CanonicalModel[]> {
+  if (!isPortableUpstreamId(model.upstreamModelId)) return [];
+  const all = await listRoutableModels();
+  return all.filter(
+    (m) =>
+      m.upstreamModelId === model.upstreamModelId &&
+      m.routingBackend !== model.routingBackend,
   );
 }
 
@@ -389,6 +411,15 @@ export function getLastSyncAt(): Date | null {
 }
 
 export function toOpenAIModelObject(m: CanonicalModel) {
+  const capabilities = normalizeCapabilities(m.capabilities);
+  const supportedParameters = [
+    "temperature",
+    "top_p",
+    "max_tokens",
+    "stream",
+    ...(capabilities.toolCalling ? ["tools", "tool_choice", "parallel_tool_calls"] : []),
+    ...(capabilities.vision ? ["vision"] : []),
+  ];
   return {
     id: m.canonicalId,
     object: "model" as const,
@@ -397,16 +428,19 @@ export function toOpenAIModelObject(m: CanonicalModel) {
     permission: [],
     root: m.canonicalId,
     parent: null,
+    // OpenRouter-compatible capability hint used by agent frameworks.
+    supported_parameters: supportedParameters,
     mabdaa: {
       display_name: m.displayName,
       provider: m.provider,
       upstream_model_id: m.upstreamModelId,
       routing_backend: m.routingBackend,
-      capabilities: m.capabilities,
+      capabilities,
       context_limit: m.contextLimit,
       tier: m.tier,
       simulated: m.simulated ?? false,
       last_synced_at: m.lastSyncedAt,
+      supported_parameters: supportedParameters,
     },
   };
 }

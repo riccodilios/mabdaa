@@ -7,7 +7,8 @@ import {
   getEnv,
 } from "@/lib/env";
 import { getAdapters } from "@/lib/gateway";
-import { getCircuitSnapshot } from "@/lib/gateway";
+import { getCircuitSnapshot, probeBackend } from "@/lib/gateway";
+import { getModelHealthSnapshot } from "@/lib/gateway/model-health";
 import { pingDatabase } from "@/lib/db";
 
 export const runtime = "nodejs";
@@ -21,7 +22,9 @@ export async function GET() {
 
   const healthChecks = await Promise.all(
     adapters.map(async (a) => {
-      const h = await a.healthCheck();
+      // Deduped and rate-limited by the circuit layer: repeated health polls do
+      // not hammer providers, and only /models is used (no inference credits).
+      const h = await probeBackend(a);
       return {
         type: a.type,
         name: a.name,
@@ -65,6 +68,7 @@ export async function GET() {
     },
     adapters: healthChecks,
     circuits: getCircuitSnapshot(),
+    modelHealth: getModelHealthSnapshot(),
     warnings: config.warnings,
     errors: config.errors,
   });
