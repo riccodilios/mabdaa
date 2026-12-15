@@ -40,9 +40,9 @@ Do **not** set `GATEWAY_ENABLE_TEST_ADAPTER` / `MABDAA_DEV_API_KEY` / `NODE_ENV`
 | Variable | Default | Purpose |
 | --- | --- | --- |
 | `GATEWAY_CONNECT_TIMEOUT_MS` | 10000 | Connect budget for `/models` health probes (chat headers use TTFB) |
-| `GATEWAY_TTFB_TIMEOUT_MS` | 25000 | Response headers and first upstream byte |
-| `GATEWAY_TOTAL_TIMEOUT_MS` | 50000 | Whole request, shared by failover |
-| `GATEWAY_STREAM_IDLE_TIMEOUT_MS` | 30000 | Max gap between stream chunks |
+| `GATEWAY_TTFB_TIMEOUT_MS` | 12000 | Response headers and first upstream byte |
+| `GATEWAY_TOTAL_TIMEOUT_MS` | 24000 | Whole request, shared by failover |
+| `GATEWAY_STREAM_IDLE_TIMEOUT_MS` | 12000 | Max gap between stream chunks |
 | `GATEWAY_MAX_ATTEMPTS` | 4 | Upstream attempts including the first |
 | `GATEWAY_FAILURE_THRESHOLD` | 3 | Consecutive failures before cooldown |
 | `GATEWAY_COOLDOWN_MS` / `GATEWAY_COOLDOWN_MAX_MS` | 30000 / 300000 | Exponential cooldown bounds |

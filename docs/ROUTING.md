@@ -142,10 +142,15 @@ Independent, configurable stages (`src/lib/gateway/adapters/openai-compatible.ts
 | Variable | Default | Covers |
 | --- | --- | --- |
 | `GATEWAY_CONNECT_TIMEOUT_MS` | 10 000 | TCP/TLS connect budget for lightweight `/models` health probes (not chat headers) |
-| `GATEWAY_TTFB_TIMEOUT_MS` | 25 000 | Response headers and first SSE frame (slow free-tier queues get the full window) |
-| `GATEWAY_TOTAL_TIMEOUT_MS` | 50 000 | Whole request, shared across failover attempts |
-| `GATEWAY_STREAM_IDLE_TIMEOUT_MS` | 30 000 | Gap between streamed chunks |
-| `GATEWAY_DEFAULT_TIMEOUT_MS` | 55 000 | Per-adapter ceiling |
+| `GATEWAY_TTFB_TIMEOUT_MS` | 12 000 | Response headers and first SSE frame |
+| `GATEWAY_TOTAL_TIMEOUT_MS` | 24 000 | Whole request, shared across failover attempts |
+| `GATEWAY_STREAM_IDLE_TIMEOUT_MS` | 12 000 | Gap between streamed chunks |
+| `GATEWAY_DEFAULT_TIMEOUT_MS` | 24 000 | Per-adapter ceiling |
+
+The shared budget intentionally stays under the ~30 s at which this site's
+Netlify function is terminated, so the gateway always returns its own structured
+504/502 instead of the platform's generic 502. Each attempt is clamped to the
+remaining budget and no new attempt starts after the deadline.
 
 Chat requests wait for response headers under `GATEWAY_TTFB_TIMEOUT_MS`; there is no
 separate short connect deadline that can abort a healthy but queued upstream. All stages are

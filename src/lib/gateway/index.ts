@@ -323,8 +323,17 @@ export async function gatewayChatCompletion(params: {
     if (attempts >= maxAttempts) break;
     const candidate = candidates[i]!;
     if (skippedBackends.has(candidate.adapter.type)) continue;
+    if (attempts > 0 && Date.now() >= deadline) {
+      lastError = new GatewayError(
+        "Gateway request budget exhausted",
+        504,
+        "timeout",
+        false,
+      );
+      break;
+    }
     attempts += 1;
-    const remaining = Math.max(1_000, deadline - Date.now());
+    const remaining = Math.max(500, deadline - Date.now());
 
     try {
       const upstream = toUpstreamRequest(params.request, candidate.model);
@@ -524,8 +533,17 @@ export async function* gatewayStreamChatCompletion(params: {
     if (attempts >= maxAttempts) break;
     const candidate = candidates[i]!;
     if (skippedBackends.has(candidate.adapter.type)) continue;
+    if (attempts > 0 && Date.now() >= deadline) {
+      lastError = new GatewayError(
+        "Gateway request budget exhausted",
+        504,
+        "timeout",
+        false,
+      );
+      break;
+    }
     attempts += 1;
-    const remaining = Math.max(1_000, deadline - Date.now());
+    const remaining = Math.max(500, deadline - Date.now());
     const state: StreamState = {
       committed: false,
       buffer: [],

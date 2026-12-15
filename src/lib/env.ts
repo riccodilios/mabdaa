@@ -35,16 +35,18 @@ const envSchema = z.object({
   FREELLMAPI_BASE_URL: z.string().url().optional(),
   FREELLMAPI_API_KEY: z.string().optional(),
 
-  // Gateway — Netlify Functions hard-cap ~60s; stay under it
-  GATEWAY_DEFAULT_TIMEOUT_MS: z.coerce.number().default(55_000),
+  // Gateway — Netlify's Next.js server handler on this site is terminated
+  // around 30s, so the whole failover budget must finish before that with
+  // margin to return a structured gateway error.
+  GATEWAY_DEFAULT_TIMEOUT_MS: z.coerce.number().default(24_000),
   /** TCP/TLS connection budget for lightweight /models health probes. */
   GATEWAY_CONNECT_TIMEOUT_MS: z.coerce.number().default(10_000),
   /** Maximum wait for response headers and the first SSE frame. */
-  GATEWAY_TTFB_TIMEOUT_MS: z.coerce.number().default(25_000),
+  GATEWAY_TTFB_TIMEOUT_MS: z.coerce.number().default(12_000),
   /** Whole-request budget shared by all failover attempts. */
-  GATEWAY_TOTAL_TIMEOUT_MS: z.coerce.number().default(50_000),
+  GATEWAY_TOTAL_TIMEOUT_MS: z.coerce.number().default(24_000),
   /** Abort a stream when no chunk arrives for this long. */
-  GATEWAY_STREAM_IDLE_TIMEOUT_MS: z.coerce.number().default(30_000),
+  GATEWAY_STREAM_IDLE_TIMEOUT_MS: z.coerce.number().default(12_000),
   /** Maximum upstream attempts (including the first) for Auto failover. */
   GATEWAY_MAX_ATTEMPTS: z.coerce.number().int().min(1).max(10).default(4),
   /** Consecutive infrastructure failures before a backend enters cooldown. */

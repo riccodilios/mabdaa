@@ -644,6 +644,43 @@ describe("gateway failover", () => {
     expect(result.mabdaa?.backend).toBe("omniroute");
   });
 
+  it("stops starting attempts once the shared budget is exhausted", async () => {
+    const previous = process.env.GATEWAY_TOTAL_TIMEOUT_MS;
+    process.env.GATEWAY_TOTAL_TIMEOUT_MS = "200";
+    resetEnvCache();
+    try {
+      state.models = [model("groq", "auto:fast"), model("omniroute", "free-router")];
+      register(
+        "groq",
+        adapter("groq", {
+          chat: async () => {
+            await new Promise((r) => setTimeout(r, 350));
+            throw new GatewayError("Upstream provider timed out", 504, "timeout", true);
+          },
+        }),
+      );
+      register(
+        "omniroute",
+        adapter("omniroute", { chat: async (m) => completion(m, "too late") }),
+      );
+
+      const failure = await gatewayChatCompletion({
+        auth,
+        request: {
+          model: "mabdaa/auto",
+          messages: [{ role: "user", content: "hi" }],
+        },
+      }).catch((err) => err);
+
+      expect(failure).toMatchObject({ status: 504, category: "timeout" });
+      expect(state.calls.map((c) => c.backend)).toEqual(["groq"]);
+    } finally {
+      if (previous === undefined) delete process.env.GATEWAY_TOTAL_TIMEOUT_MS;
+      else process.env.GATEWAY_TOTAL_TIMEOUT_MS = previous;
+      resetEnvCache();
+    }
+  });
+
   it("moves a cooling provider behind a healthy one", async () => {
     state.models = [model("groq", "auto:fast"), model("omniroute", "free-router")];
     register("groq", adapter("groq", { chat: async (m) => completion(m) }));
