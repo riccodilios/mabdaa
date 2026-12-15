@@ -99,11 +99,22 @@ function backendRank(type: string, order: string[]): number {
 }
 
 function modelRank(model: CanonicalModel): number {
+  const upstream = model.upstreamModelId.toLowerCase();
   const id = `${model.canonicalId} ${model.displayName} ${model.upstreamModelId}`.toLowerCase();
   if (id.includes("auto:fast") || id.includes("auto-fast")) return 0;
   if (id.includes("free-router")) return 1;
-  if (/\bfast\b|lightning|flash|turbo|nano/.test(id)) return 2;
-  if (id.endsWith("/auto") || /(^|\/)auto(\/|$)/.test(id)) return 5;
+  // Generic router lanes (FreeLLMAPI `auto`/`kilo-auto`, OmniRoute `auto/*`)
+  // are maintained by the upstream router and stay working as catalogue names
+  // go stale. Rank them ahead of named "fast" models, which can 404 upstream.
+  if (
+    upstream === "auto" ||
+    upstream === "kilo-auto" ||
+    upstream.startsWith("auto:") ||
+    upstream.startsWith("auto/")
+  ) {
+    return 2;
+  }
+  if (/\bfast\b|lightning|flash|turbo|nano/.test(id)) return 3;
   if (/reason|thinking|r1|qwq/.test(id)) return 8;
   return 4;
 }
@@ -240,16 +251,21 @@ export async function buildRouteCandidates(params: {
     void maybeRecoverBackend(candidate.adapter);
   }
 
-  // If every backend is cooling, try the primary/least-failed one so a
-  // recovered provider can come back without a restart.
-  const ordered =
-    healthy.length > 0 ? [...healthy, ...cooling] : unique.slice(0, 1);
+  // Cooldown only demotes a backend; it never truncates the plan. Even when
+  // every backend is cooling, the complete failover order stays available so
+  // one recovered provider — or another model on the same provider — can serve
+  // the request without operator intervention.
+  const ordered = [...healthy, ...cooling];
 
   const maxAttempts = Math.max(
     1,
     params.maxAttempts ?? env.GATEWAY_MAX_ATTEMPTS,
   );
-  return ordered.slice(0, maxAttempts);
+  // Auto returns the full plan because the gateway enforces the attempt budget
+  // itself: candidates skipped after a backend's credentials are rejected must
+  // not eat into the GATEWAY_MAX_ATTEMPTS real upstream calls. Explicit plans
+  // have at most one entry per backend, so slicing is safe.
+  return params.auto ? ordered : ordered.slice(0, maxAttempts);
 }
 
 /**

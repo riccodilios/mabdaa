@@ -41,13 +41,12 @@ type CompatibleAdapterOptions = {
   familyToolInference?: boolean;
 };
 
-type TimeoutKind = "connect" | "ttfb" | "idle" | "total" | null;
+type TimeoutKind = "ttfb" | "idle" | "total" | null;
 
 type RequestDeadline = {
   signal: AbortSignal;
   readonly timeoutKind: TimeoutKind;
   readonly cancelledByClient: boolean;
-  clearConnect(): void;
   clearTtfb(): void;
   startIdle(ms: number): void;
   touchIdle(): void;
@@ -252,7 +251,6 @@ export class OpenAICompatibleAdapter implements InferenceAdapter {
     const deadline = this.createDeadline(
       options?.signal,
       options?.timeoutMs ?? this.defaultTimeoutMs,
-      "total",
     );
 
     try {
@@ -267,7 +265,6 @@ export class OpenAICompatibleAdapter implements InferenceAdapter {
       });
 
       if (!res.ok) throw await this.toGatewayError(res);
-      deadline.clearConnect();
       deadline.setTotalOnly();
 
       const body = (await res.json()) as Record<string, unknown>;
@@ -287,7 +284,6 @@ export class OpenAICompatibleAdapter implements InferenceAdapter {
     const deadline = this.createDeadline(
       options?.signal,
       options?.timeoutMs ?? this.defaultTimeoutMs,
-      "ttfb",
     );
     let reader: ReadableStreamDefaultReader<Uint8Array> | null = null;
 
@@ -310,7 +306,6 @@ export class OpenAICompatibleAdapter implements InferenceAdapter {
         throw new GatewayError("Upstream returned an empty stream", 502, "server_error", true);
       }
 
-      deadline.clearConnect();
       deadline.startIdle(env.GATEWAY_STREAM_IDLE_TIMEOUT_MS);
 
       reader = res.body.getReader();
@@ -437,9 +432,7 @@ export class OpenAICompatibleAdapter implements InferenceAdapter {
       return new GatewayError(
         kind === "idle"
           ? "Upstream stream stalled"
-          : kind === "connect"
-            ? "Could not connect to upstream provider"
-            : "Upstream provider timed out",
+          : "Upstream provider timed out",
         504,
         "timeout",
         true,
@@ -465,12 +458,10 @@ export class OpenAICompatibleAdapter implements InferenceAdapter {
   private createDeadline(
     externalSignal: AbortSignal | undefined,
     timeoutMs: number,
-    initialStage: "total" | "ttfb",
   ): RequestDeadline {
     const controller = new AbortController();
     const env = getEnv();
     const totalMs = Math.max(1, Math.min(timeoutMs, env.GATEWAY_TOTAL_TIMEOUT_MS));
-    const connectMs = Math.max(1, Math.min(env.GATEWAY_CONNECT_TIMEOUT_MS, totalMs));
     const ttfbMs = Math.max(1, Math.min(env.GATEWAY_TTFB_TIMEOUT_MS, totalMs));
     const idleMs = Math.max(1, env.GATEWAY_STREAM_IDLE_TIMEOUT_MS);
 
@@ -484,17 +475,15 @@ export class OpenAICompatibleAdapter implements InferenceAdapter {
     };
 
     const totalTimer = setTimeout(() => abort("total"), totalMs);
-    let connectTimer: ReturnType<typeof setTimeout> | null = setTimeout(
-      () => abort("connect"),
-      connectMs,
+    // Chat requests wait for response headers under the TTFB budget. Free-tier
+    // routers routinely queue for 10-20s before sending headers, so a separate
+    // short "connect" deadline here would abort healthy upstream calls. The
+    // connect budget is used only by the lightweight /models health probe.
+    let ttfbTimer: ReturnType<typeof setTimeout> | null = setTimeout(
+      () => abort("ttfb"),
+      ttfbMs,
     );
-    let ttfbTimer: ReturnType<typeof setTimeout> | null =
-      initialStage === "ttfb" ? setTimeout(() => abort("ttfb"), ttfbMs) : null;
 
-    const clearConnect = () => {
-      if (connectTimer) clearTimeout(connectTimer);
-      connectTimer = null;
-    };
     const clearTtfb = () => {
       if (ttfbTimer) clearTimeout(ttfbTimer);
       ttfbTimer = null;
@@ -519,17 +508,12 @@ export class OpenAICompatibleAdapter implements InferenceAdapter {
       get cancelledByClient() {
         return cancelledByClient;
       },
-      clearConnect,
       clearTtfb,
       startIdle: armIdle,
       touchIdle: () => armIdle(idleMs),
-      setTotalOnly: () => {
-        clearConnect();
-        clearTtfb();
-      },
+      setTotalOnly: clearTtfb,
       dispose: () => {
         clearTimeout(totalTimer);
-        clearConnect();
         clearTtfb();
         if (idleTimer) clearTimeout(idleTimer);
         externalSignal?.removeEventListener("abort", onExternalAbort);

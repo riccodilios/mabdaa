@@ -20,17 +20,23 @@ Configured real backends are the only inference sources:
 4. **Build the plan** (`src/lib/gateway/routing.ts`):
    - Explicit model: its own backend first, then the *same portable upstream ID* on
      another configured backend. No different-model substitution, ever.
-   - Auto: every routable model that meets the request's requirements, ranked by fast-lane
-     hints, then `GATEWAY_BACKEND_PRIORITY`, then canonical ID.
+   - Auto: every routable model that meets the request's requirements. Maintained router
+     lanes (`free-router`, `auto`, `kilo-auto`, `auto:fast`, `auto/*`) rank ahead of named
+     "fast" catalogue entries, then `GATEWAY_BACKEND_PRIORITY`, then canonical ID. Named
+     models can go stale upstream even while still listed by `/models`; router lanes are
+     maintained by the backend router and are the most reliable Auto picks.
    - The Auto plan is **interleaved round-robin across backends** (preserving each
      backend's internal rank) so one failing backend that owns the top-ranked models
      cannot consume the whole attempt budget.
    - Recently failing **model IDs** move to the end of the Auto pool (see below). They are
      still tried when nothing else is left, so a recovered model needs no restart.
-   - Backends in cooldown move to the end. If everything is cooling, the first candidate
-     is still attempted so a recovered provider can come back without a restart.
-5. **Attempt up to `GATEWAY_MAX_ATTEMPTS`** (default 4) within one shared
-   `GATEWAY_TOTAL_TIMEOUT_MS` budget. The route responds with the request ID used in logs.
+   - Backends in cooldown move to the end. Cooldown only demotes: even if everything is
+     cooling, the full failover order stays available so a recovered provider can come
+     back without a restart.
+5. **Attempt up to `GATEWAY_MAX_ATTEMPTS`** (default 4) real upstream calls within one
+   shared `GATEWAY_TOTAL_TIMEOUT_MS` budget. The Auto plan keeps additional candidates so
+   that models skipped after a backend's credentials are rejected do not consume the
+   budget. The route responds with the request ID used in logs.
 
 ### What is retried
 
@@ -38,16 +44,17 @@ Configured real backends are the only inference sources:
 | --- | --- |
 | 500 / 502 / 503 / 504 | Yes, next candidate |
 | Connection reset / DNS / refused / socket hang up | Yes |
-| Connect, TTFB, overall, or stream-idle timeout | Yes |
+| Response-header / TTFB, overall, or stream-idle timeout | Yes |
 | Upstream 408 / 429 | Yes (classified timeout / rate limit) |
-| Upstream credential rejection (provider returns 401/403) | Yes — classified as backend availability failure; remaining candidates on that backend are skipped for the request |
+| Upstream credential rejection (provider returns 401/403) | Yes — classified as backend availability failure; remaining candidates on that backend are skipped for the request and its circuit opens immediately |
 | Invalid request (400), explicit model not found (404), legacy customer quota | No |
 | Explicit model request where no alternate backend has the same upstream ID | No failover |
 
 Customer authentication happens before the gateway runs, so an `auth` failure inside the
 inference loop is always the upstream rejecting Mabdaa's server-side credentials. It opens
-the backend circuit, records a model failure, and fails over. It is never forwarded to the
-client as `401 invalid_api_key`.
+the backend circuit immediately (without waiting for `GATEWAY_FAILURE_THRESHOLD`), records
+a model failure, and fails over. It is never forwarded to the client as
+`401 invalid_api_key`.
 
 An Auto-selected upstream that disappears (`not_found`) may be replaced by another
 provider. An explicit model request never is.
@@ -94,12 +101,12 @@ return a real 4xx/5xx. After content is delivered:
 `src/lib/gateway/circuit.ts`:
 
 - Counts **consecutive** infrastructure failures per backend.
-- At `GATEWAY_FAILURE_THRESHOLD` (default 3) the backend enters cooldown.
+- At `GATEWAY_FAILURE_THRESHOLD` (default 3) the backend enters cooldown. Upstream
+  credential rejections (401/403 from a provider) are definitive backend-wide failures and
+  open the circuit immediately; they are never treated as non-retryable customer errors.
 - Cooldown doubles per repeated outage: `GATEWAY_COOLDOWN_MS` → `GATEWAY_COOLDOWN_MAX_MS`
   (default 30 s → 5 min).
 - Non-retryable failures (bad request, explicit 404, legacy quota) never open the circuit.
-  Upstream credential rejections (401/403 from a provider) are infrastructure failures and
-  do count toward cooldown.
 - Probing is lazy, not scheduled: when routing sees a cooling backend it triggers at most a
   deduped, rate-limited `GET /models` recheck — no inference credits are spent. Probes are
   separated by `GATEWAY_HEALTH_PROBE_MIN_INTERVAL_MS` (default 60 s).
@@ -134,13 +141,15 @@ Independent, configurable stages (`src/lib/gateway/adapters/openai-compatible.ts
 
 | Variable | Default | Covers |
 | --- | --- | --- |
-| `GATEWAY_CONNECT_TIMEOUT_MS` | 10 000 | TCP/TLS + response headers |
-| `GATEWAY_TTFB_TIMEOUT_MS` | 25 000 | First upstream byte (headers / first SSE frame) |
+| `GATEWAY_CONNECT_TIMEOUT_MS` | 10 000 | TCP/TLS connect budget for lightweight `/models` health probes (not chat headers) |
+| `GATEWAY_TTFB_TIMEOUT_MS` | 25 000 | Response headers and first SSE frame (slow free-tier queues get the full window) |
 | `GATEWAY_TOTAL_TIMEOUT_MS` | 50 000 | Whole request, shared across failover attempts |
 | `GATEWAY_STREAM_IDLE_TIMEOUT_MS` | 30 000 | Gap between streamed chunks |
 | `GATEWAY_DEFAULT_TIMEOUT_MS` | 55 000 | Per-adapter ceiling |
 
-All are clamped to the remaining request budget; a timeout is reported as 504 with
+Chat requests wait for response headers under `GATEWAY_TTFB_TIMEOUT_MS`; there is no
+separate short connect deadline that can abort a healthy but queued upstream. All stages are
+clamped to the remaining request budget; a timeout is reported as 504 with
 `code: "upstream_timeout"` (and `stream_interrupted` if content had already started).
 
 ## Local / development backends

@@ -327,10 +327,18 @@ export async function resolveModel(
     const pickFast = (list: CanonicalModel[]) => {
       const score = (m: CanonicalModel) => {
         const id = `${m.canonicalId} ${m.displayName}`.toLowerCase();
+        const upstream = m.upstreamModelId.toLowerCase();
         if (id.includes("auto:fast") || id.includes("auto-fast")) return 0;
         if (id.includes("free-router")) return 1;
-        if (/\bfast\b|lightning|flash|nano/.test(id)) return 2;
-        if (id.endsWith("/auto") || id.includes("/freellmapi/auto")) return 3;
+        if (
+          upstream === "auto" ||
+          upstream === "kilo-auto" ||
+          upstream.startsWith("auto:") ||
+          upstream.startsWith("auto/")
+        ) {
+          return 2;
+        }
+        if (/\bfast\b|lightning|flash|nano/.test(id)) return 3;
         return 10;
       };
       return [...list].sort((a, b) => score(a) - score(b))[0];

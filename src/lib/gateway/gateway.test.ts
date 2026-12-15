@@ -338,6 +338,130 @@ describe("gateway failover", () => {
     expect(result.choices[0]?.message.content).toBe("healthy");
     expect(result.mabdaa?.backend).toBe("omniroute");
     expect(state.calls.map((c) => c.backend)).toEqual(["groq", "omniroute"]);
+
+    // The rejected credential opened the backend circuit immediately, so the
+    // next request does not waste an attempt on the broken backend.
+    state.calls = [];
+    const next = await gatewayChatCompletion({
+      auth,
+      request: {
+        model: "mabdaa/auto",
+        messages: [{ role: "user", content: "hi again" }],
+      },
+    });
+    expect(next.choices[0]?.message.content).toBe("healthy");
+    expect(state.calls.map((c) => c.backend)).toEqual(["omniroute"]);
+  });
+
+  it("does not spend attempt budget on candidates skipped after a credential rejection", async () => {
+    state.models = [
+      model("groq", "fast-a"),
+      model("groq", "fast-b"),
+      model("groq", "fast-c"),
+      model("omniroute", "fast-x"),
+      model("omniroute", "fast-y"),
+    ];
+    register(
+      "groq",
+      adapter("groq", {
+        chat: async () => {
+          throw new GatewayError("Invalid API key", 401, "auth", false, {
+            upstreamAuth: true,
+          });
+        },
+      }),
+    );
+    register(
+      "omniroute",
+      adapter("omniroute", {
+        chat: async (m) => {
+          if (m === "fast-x") {
+            throw new GatewayError("busy", 503, "unavailable", true);
+          }
+          return completion(m, "recovered");
+        },
+      }),
+    );
+
+    const result = await gatewayChatCompletion({
+      auth,
+      request: {
+        model: "mabdaa/auto",
+        messages: [{ role: "user", content: "hi" }],
+      },
+    });
+
+    expect(result.choices[0]?.message.content).toBe("recovered");
+    expect(result.mabdaa?.backend).toBe("omniroute");
+    expect(result.mabdaa?.attempts).toBe(3);
+    expect(state.calls.map((c) => `${c.backend}:${c.model}`)).toEqual([
+      "groq:fast-a",
+      "omniroute:fast-x",
+      "omniroute:fast-y",
+    ]);
+  });
+
+  it("keeps failing over across candidates when every backend is cooling", async () => {
+    state.models = [model("groq", "auto:fast"), model("omniroute", "free-router")];
+    register(
+      "groq",
+      adapter("groq", {
+        chat: async () => {
+          throw new GatewayError("busy", 503, "unavailable", true);
+        },
+      }),
+    );
+    register(
+      "omniroute",
+      adapter("omniroute", {
+        chat: async (m) => completion(m, "recovered"),
+      }),
+    );
+    setCooldownForTests("groq", Date.now() + 30_000);
+    setCooldownForTests("omniroute", Date.now() + 30_000);
+
+    const result = await gatewayChatCompletion({
+      auth,
+      request: {
+        model: "mabdaa/auto",
+        messages: [{ role: "user", content: "hi" }],
+      },
+    });
+
+    expect(result.choices[0]?.message.content).toBe("recovered");
+    expect(result.mabdaa?.backend).toBe("omniroute");
+    expect(state.calls.map((c) => c.backend)).toEqual(["groq", "omniroute"]);
+  });
+
+  it("prefers maintained router lanes over named fast models in Auto", async () => {
+    state.models = [
+      model("freellmapi", "nemotron-3.5-lightning"),
+      model("freellmapi", "auto"),
+      model("freellmapi", "free-router"),
+    ];
+    register(
+      "freellmapi",
+      adapter("freellmapi", {
+        chat: async (m) => {
+          if (m === "free-router") {
+            throw new GatewayError("model vanished", 404, "not_found", false);
+          }
+          if (m === "auto") return completion(m, "router lane");
+          throw new Error(`unexpected stale model ${m}`);
+        },
+      }),
+    );
+
+    const result = await gatewayChatCompletion({
+      auth,
+      request: {
+        model: "mabdaa/auto",
+        messages: [{ role: "user", content: "hi" }],
+      },
+    });
+
+    expect(result.choices[0]?.message.content).toBe("router lane");
+    expect(state.calls.map((c) => c.model)).toEqual(["free-router", "auto"]);
   });
 
   it("returns one normalized 502 after every provider fails", async () => {

@@ -37,9 +37,9 @@ const envSchema = z.object({
 
   // Gateway — Netlify Functions hard-cap ~60s; stay under it
   GATEWAY_DEFAULT_TIMEOUT_MS: z.coerce.number().default(55_000),
-  /** TCP/TLS connection budget before response headers. */
+  /** TCP/TLS connection budget for lightweight /models health probes. */
   GATEWAY_CONNECT_TIMEOUT_MS: z.coerce.number().default(10_000),
-  /** Maximum wait for the first upstream byte (headers/first SSE frame). */
+  /** Maximum wait for response headers and the first SSE frame. */
   GATEWAY_TTFB_TIMEOUT_MS: z.coerce.number().default(25_000),
   /** Whole-request budget shared by all failover attempts. */
   GATEWAY_TOTAL_TIMEOUT_MS: z.coerce.number().default(50_000),

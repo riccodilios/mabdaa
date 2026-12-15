@@ -94,6 +94,8 @@ export type RecordFailureOptions = {
   status?: number;
   retryable?: boolean;
   reason?: string;
+  /** Definitive backend-wide failure (e.g. rejected credentials) opens at once. */
+  tripImmediately?: boolean;
 };
 
 export function recordFailure(
@@ -113,7 +115,10 @@ export function recordFailure(
   // of rotation. Only count infrastructure failures toward cooldown.
   if (options.retryable === false) return;
 
-  if (state.consecutiveFailures >= cfg.failureThreshold) {
+  if (
+    options.tripImmediately ||
+    state.consecutiveFailures >= cfg.failureThreshold
+  ) {
     state.openCount += 1;
     const backoff = Math.min(
       cfg.cooldownMaxMs,

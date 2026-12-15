@@ -317,8 +317,10 @@ export async function gatewayChatCompletion(params: {
   let lastError: unknown;
   let attempts = 0;
   const skippedBackends = new Set<BackendType>();
+  const maxAttempts = Math.max(1, env.GATEWAY_MAX_ATTEMPTS);
 
   for (let i = 0; i < candidates.length; i++) {
+    if (attempts >= maxAttempts) break;
     const candidate = candidates[i]!;
     if (skippedBackends.has(candidate.adapter.type)) continue;
     attempts += 1;
@@ -383,7 +385,8 @@ export async function gatewayChatCompletion(params: {
       };
     } catch (err) {
       lastError = err;
-      if (isUpstreamCredentialFailure(err)) {
+      const credentialRejection = isUpstreamCredentialFailure(err);
+      if (credentialRejection) {
         // A rejected server-side credential breaks every model on that
         // backend; skip the rest of its candidates for this request.
         skippedBackends.add(candidate.adapter.type);
@@ -393,6 +396,7 @@ export async function gatewayChatCompletion(params: {
         recordFailure(candidate.adapter.type, {
           status: err instanceof GatewayError ? err.status : 502,
           retryable: true,
+          tripImmediately: credentialRejection,
         });
         recordModelFailure(
           modelKey(candidate.adapter.type, candidate.model.upstreamModelId),
@@ -514,8 +518,10 @@ export async function* gatewayStreamChatCompletion(params: {
   let lastError: unknown;
   let attempts = 0;
   const skippedBackends = new Set<BackendType>();
+  const maxAttempts = Math.max(1, env.GATEWAY_MAX_ATTEMPTS);
 
   for (let i = 0; i < candidates.length; i++) {
+    if (attempts >= maxAttempts) break;
     const candidate = candidates[i]!;
     if (skippedBackends.has(candidate.adapter.type)) continue;
     attempts += 1;
@@ -609,6 +615,7 @@ export async function* gatewayStreamChatCompletion(params: {
         recordFailure(candidate.adapter.type, {
           status: err instanceof GatewayError ? err.status : 502,
           retryable: true,
+          tripImmediately: isUpstreamCredentialFailure(err),
         });
         const interrupted = new GatewayError(
           "The upstream stream was interrupted after content was delivered.",
@@ -648,13 +655,15 @@ export async function* gatewayStreamChatCompletion(params: {
 
       // Nothing has been sent to the client yet; failover is safe.
       state.buffer = [];
-      if (isUpstreamCredentialFailure(err)) {
+      const credentialRejection = isUpstreamCredentialFailure(err);
+      if (credentialRejection) {
         skippedBackends.add(candidate.adapter.type);
       }
       if (isInfrastructureFailure(err)) {
         recordFailure(candidate.adapter.type, {
           status: err instanceof GatewayError ? err.status : 502,
           retryable: true,
+          tripImmediately: credentialRejection,
         });
         recordModelFailure(
           modelKey(candidate.adapter.type, candidate.model.upstreamModelId),
@@ -672,7 +681,11 @@ export async function* gatewayStreamChatCompletion(params: {
         eventType: i === 0 ? "stream_error" : "stream_error_failover",
         error: err instanceof Error ? err.message : String(err),
         latencyMs: Date.now() - started,
-        metadata: { attempts, request_id: requestId },
+        metadata: {
+          attempts,
+          model: candidate.model.canonicalId,
+          request_id: requestId,
+        },
       });
 
       const hasNextCandidate = candidates
