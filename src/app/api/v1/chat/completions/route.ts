@@ -11,7 +11,6 @@ import {
   type StreamChunk,
 } from "@/lib/gateway";
 import { resolveGatewayAuth } from "@/lib/auth/request-auth";
-import { consumeRateLimit, rateLimitHeaders, assertRateLimitAllowed } from "@/lib/rate-limit";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -102,38 +101,22 @@ function sseChunk(chunk: StreamChunk): string {
 
 export async function POST(req: Request) {
   const requestId = randomUUID();
-  // Populated once rate limiting runs; attached to every later response,
-  // including failures, so clients always see their current limit state.
-  let limitHeaders: Record<string, string> = {};
 
   try {
-    // Authenticate and meter before touching the body: unauthenticated callers
-    // never get to spend parse work, and every post-auth failure (including
-    // invalid JSON or a schema violation) carries rate-limit headers.
+    // Authenticate before touching the body so unauthenticated callers never
+    // spend parse work. Mabdaa never rate limits or quota-caps API traffic.
     const auth = await resolveGatewayAuth(req);
-    const outcome = await consumeRateLimit(auth, req);
-    limitHeaders = rateLimitHeaders(outcome);
-    if (!outcome.allowed) {
-      try {
-        assertRateLimitAllowed(outcome);
-      } catch (limitError) {
-        return errorResponse(limitError, { requestId, headers: limitHeaders });
-      }
-    }
 
     let json: unknown;
     try {
       json = await req.json();
     } catch {
-      return errorResponse(new SyntaxError("Invalid JSON"), {
-        requestId,
-        headers: limitHeaders,
-      });
+      return errorResponse(new SyntaxError("Invalid JSON"), { requestId });
     }
 
     const parsed = chatCompletionBodySchema.safeParse(json);
     if (!parsed.success) {
-      return errorResponse(parsed.error, { requestId, headers: limitHeaders });
+      return errorResponse(parsed.error, { requestId });
     }
 
     const body = parsed.data;
@@ -148,7 +131,7 @@ export async function POST(req: Request) {
       });
 
       return Response.json(result, {
-        headers: { ...limitHeaders, "X-Request-Id": requestId },
+        headers: { "X-Request-Id": requestId },
       });
     }
 
@@ -166,13 +149,13 @@ export async function POST(req: Request) {
     try {
       first = await generator.next();
     } catch (err) {
-      return errorResponse(err, { requestId, headers: limitHeaders });
+      return errorResponse(err, { requestId });
     }
 
     if (first.done) {
       return errorResponse(
         new Error("The upstream stream ended without content."),
-        { requestId, headers: limitHeaders },
+        { requestId },
       );
     }
     const firstChunk: StreamChunk = first.value;
@@ -223,7 +206,6 @@ export async function POST(req: Request) {
 
     return new Response(stream, {
       headers: {
-        ...limitHeaders,
         "Content-Type": "text/event-stream; charset=utf-8",
         "Cache-Control": "no-cache, no-transform",
         Connection: "keep-alive",
@@ -232,6 +214,6 @@ export async function POST(req: Request) {
       },
     });
   } catch (err) {
-    return errorResponse(err, { requestId, headers: limitHeaders });
+    return errorResponse(err, { requestId });
   }
 }

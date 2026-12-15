@@ -69,11 +69,12 @@ export async function authenticateApiKey(
     throw new GatewayError("Account suspended", 403, "auth", false);
   }
 
-  // Update last used (fire-and-forget style)
-  void db
+  // Update last used; never fail authentication if this best-effort write fails.
+  await db
     .update(apiKeys)
     .set({ lastUsedAt: new Date() })
-    .where(eq(apiKeys.id, row.key.id));
+    .where(eq(apiKeys.id, row.key.id))
+    .catch(() => undefined);
 
   const restrictions = row.key.modelRestrictions ?? [];
   const permModels = row.key.permissions?.models ?? ["*"];

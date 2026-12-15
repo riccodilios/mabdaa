@@ -579,7 +579,17 @@ export class OpenAICompatibleAdapter implements InferenceAdapter {
     };
 
     if (status === 401 || status === 403) {
-      return new GatewayError(message, status, "auth", false, meta);
+      // This is the upstream rejecting Mabdaa's server-side credentials, never
+      // the caller's Mabdaa key. Treat it as a backend availability failure so
+      // Auto fails over and the public error can never masquerade as a bad
+      // customer API key. The upstream envelope stays out of public errors.
+      return new GatewayError(
+        "Upstream provider rejected its configured credentials",
+        502,
+        "unavailable",
+        true,
+        { ...meta, upstreamAuth: true },
+      );
     }
     if (status === 400 || status === 422) {
       const toolRejection =

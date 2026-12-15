@@ -6,11 +6,7 @@ import {
   resolveModel,
   type CanonicalModel,
 } from "./models";
-import {
-  checkAndReserveRequest,
-  consumeQuota,
-  assertQuotaAllowed,
-} from "./quota";
+import { consumeQuota } from "./quota";
 import { recordUsage, recordProviderEvent } from "./usage";
 import {
   GatewayError,
@@ -79,14 +75,27 @@ function toUpstreamRequest(
 }
 
 /**
+ * A credential rejection from inside the inference loop is always the upstream
+ * provider rejecting Mabdaa's server-side configuration — customer key auth
+ * already happened before the gateway runs.
+ */
+function isUpstreamCredentialFailure(err: unknown): boolean {
+  if (!(err instanceof GatewayError)) return false;
+  if (err.category === "auth") return true;
+  const details = err.details as { upstreamAuth?: unknown } | undefined;
+  return details?.upstreamAuth === true;
+}
+
+/**
  * Retry only failures that another provider could plausibly fix. Invalid
- * requests, auth errors, unsupported models and customer quota never fan out.
+ * requests and unsupported models never fan out. Upstream credential failures
+ * are backend failures and must fail over.
  */
 function isRetryableFailure(err: unknown, auto: boolean): boolean {
   if (!(err instanceof GatewayError)) return true;
   if (err.streamStarted) return false;
   if (err.category === "cancelled") return false;
-  if (err.category === "auth") return false;
+  if (err.category === "auth") return true;
   if (err.category === "invalid_request") return false;
   if (err.category === "quota") return false;
   if (err.retryable) return true;
@@ -99,6 +108,7 @@ function isRetryableFailure(err: unknown, auto: boolean): boolean {
 function isInfrastructureFailure(err: unknown): boolean {
   if (!(err instanceof GatewayError)) return true;
   return (
+    err.category === "auth" ||
     err.category === "timeout" ||
     err.category === "unavailable" ||
     err.category === "server_error" ||
@@ -113,14 +123,13 @@ function finalGatewayError(
   if (
     lastError instanceof GatewayError &&
     (lastError.category === "invalid_request" ||
-      lastError.category === "auth" ||
       // An explicit model that does not exist is a real 404 for the caller.
       // For Auto the customer asked for "any working model", so a pool whose
       // last member vanished is an availability failure, not a bad request —
       // otherwise a broken upstream model name leaks through as the answer to
-      // a request the caller never named.
-      (lastError.category === "not_found" && !context.auto) ||
-      lastError.category === "quota")
+      // a request the caller never named. Upstream credential failures (auth)
+      // and legacy quota errors are never forwarded as customer errors.
+      (lastError.category === "not_found" && !context.auto))
   ) {
     return lastError;
   }
@@ -244,9 +253,7 @@ async function prepareRoute(params: {
   const { auto, model } = await resolveRequestModel(params.request);
   if (!auto) validateCapabilitiesForModel(model, params.request);
 
-  const quota = await checkAndReserveRequest(params.auth.userId);
-  assertQuotaAllowed(quota);
-
+  // No customer quota/credit gate: Mabdaa records usage stats only.
   const candidates = await buildRouteCandidates({
     model,
     request: params.request,
@@ -309,9 +316,11 @@ export async function gatewayChatCompletion(params: {
 
   let lastError: unknown;
   let attempts = 0;
+  const skippedBackends = new Set<BackendType>();
 
   for (let i = 0; i < candidates.length; i++) {
     const candidate = candidates[i]!;
+    if (skippedBackends.has(candidate.adapter.type)) continue;
     attempts += 1;
     const remaining = Math.max(1_000, deadline - Date.now());
 
@@ -374,6 +383,11 @@ export async function gatewayChatCompletion(params: {
       };
     } catch (err) {
       lastError = err;
+      if (isUpstreamCredentialFailure(err)) {
+        // A rejected server-side credential breaks every model on that
+        // backend; skip the rest of its candidates for this request.
+        skippedBackends.add(candidate.adapter.type);
+      }
 
       if (isInfrastructureFailure(err)) {
         recordFailure(candidate.adapter.type, {
@@ -406,7 +420,10 @@ export async function gatewayChatCompletion(params: {
         },
       });
 
-      if (!isRetryableFailure(err, auto) || i === candidates.length - 1) {
+      const hasNextCandidate = candidates
+        .slice(i + 1)
+        .some((c) => !skippedBackends.has(c.adapter.type));
+      if (!isRetryableFailure(err, auto) || !hasNextCandidate) {
         break;
       }
 
@@ -496,9 +513,11 @@ export async function* gatewayStreamChatCompletion(params: {
 
   let lastError: unknown;
   let attempts = 0;
+  const skippedBackends = new Set<BackendType>();
 
   for (let i = 0; i < candidates.length; i++) {
     const candidate = candidates[i]!;
+    if (skippedBackends.has(candidate.adapter.type)) continue;
     attempts += 1;
     const remaining = Math.max(1_000, deadline - Date.now());
     const state: StreamState = {
@@ -629,6 +648,9 @@ export async function* gatewayStreamChatCompletion(params: {
 
       // Nothing has been sent to the client yet; failover is safe.
       state.buffer = [];
+      if (isUpstreamCredentialFailure(err)) {
+        skippedBackends.add(candidate.adapter.type);
+      }
       if (isInfrastructureFailure(err)) {
         recordFailure(candidate.adapter.type, {
           status: err instanceof GatewayError ? err.status : 502,
@@ -653,7 +675,10 @@ export async function* gatewayStreamChatCompletion(params: {
         metadata: { attempts, request_id: requestId },
       });
 
-      if (!isRetryableFailure(err, auto) || i === candidates.length - 1) break;
+      const hasNextCandidate = candidates
+        .slice(i + 1)
+        .some((c) => !skippedBackends.has(c.adapter.type));
+      if (!isRetryableFailure(err, auto) || !hasNextCandidate) break;
       if (Date.now() >= deadline) {
         lastError = new GatewayError(
           "Gateway request budget exhausted",

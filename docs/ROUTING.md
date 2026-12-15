@@ -13,7 +13,7 @@ Configured real backends are the only inference sources:
 
 ## How a request is routed
 
-1. **Validate** body (Zod), tool shape, and rate limits.
+1. **Validate** body (Zod) and tool shape.
 2. **Resolve model**: explicit canonical/upstream ID, or the Auto entry.
 3. **Capability gate**: explicit tool/vision requests on an incapable model fail with 400.
    Auto instead narrows its candidate pool to capable models.
@@ -22,11 +22,14 @@ Configured real backends are the only inference sources:
      another configured backend. No different-model substitution, ever.
    - Auto: every routable model that meets the request's requirements, ranked by fast-lane
      hints, then `GATEWAY_BACKEND_PRIORITY`, then canonical ID.
+   - The Auto plan is **interleaved round-robin across backends** (preserving each
+     backend's internal rank) so one failing backend that owns the top-ranked models
+     cannot consume the whole attempt budget.
    - Recently failing **model IDs** move to the end of the Auto pool (see below). They are
      still tried when nothing else is left, so a recovered model needs no restart.
    - Backends in cooldown move to the end. If everything is cooling, the first candidate
      is still attempted so a recovered provider can come back without a restart.
-5. **Attempt up to `GATEWAY_MAX_ATTEMPTS`** (default 3) within one shared
+5. **Attempt up to `GATEWAY_MAX_ATTEMPTS`** (default 4) within one shared
    `GATEWAY_TOTAL_TIMEOUT_MS` budget. The route responds with the request ID used in logs.
 
 ### What is retried
@@ -37,8 +40,14 @@ Configured real backends are the only inference sources:
 | Connection reset / DNS / refused / socket hang up | Yes |
 | Connect, TTFB, overall, or stream-idle timeout | Yes |
 | Upstream 408 / 429 | Yes (classified timeout / rate limit) |
-| Invalid request (400), auth (401/403), model not found (404), customer quota | No |
+| Upstream credential rejection (provider returns 401/403) | Yes — classified as backend availability failure; remaining candidates on that backend are skipped for the request |
+| Invalid request (400), explicit model not found (404), legacy customer quota | No |
 | Explicit model request where no alternate backend has the same upstream ID | No failover |
+
+Customer authentication happens before the gateway runs, so an `auth` failure inside the
+inference loop is always the upstream rejecting Mabdaa's server-side credentials. It opens
+the backend circuit, records a model failure, and fails over. It is never forwarded to the
+client as `401 invalid_api_key`.
 
 An Auto-selected upstream that disappears (`not_found`) may be replaced by another
 provider. An explicit model request never is.
@@ -51,6 +60,7 @@ When the whole candidate pool fails, the status the client sees depends on what 
 | --- | --- | --- |
 | `mabdaa/auto` | every candidate 404 / `not_found` | **502** `provider_unavailable` — the caller asked for "any working model", not a specific id, so a vanished pool is an availability problem |
 | Explicit `mabdaa/<backend>/<id>` | 404 / `not_found` | **404** `model_not_found` — the caller named the model, so the truth is kept |
+| Any model | upstream credential rejection (provider 401/403) on every candidate | **502** `provider_unavailable` — never `401 invalid_api_key`; the customer's key was valid |
 | Any model | every candidate throttled (429) | **429** `upstream_rate_limited` with `Retry-After` — never presented as the customer's own quota |
 
 ### Per-model failure memory
@@ -87,7 +97,9 @@ return a real 4xx/5xx. After content is delivered:
 - At `GATEWAY_FAILURE_THRESHOLD` (default 3) the backend enters cooldown.
 - Cooldown doubles per repeated outage: `GATEWAY_COOLDOWN_MS` → `GATEWAY_COOLDOWN_MAX_MS`
   (default 30 s → 5 min).
-- Non-retryable failures (bad request / auth) never open the circuit.
+- Non-retryable failures (bad request, explicit 404, legacy quota) never open the circuit.
+  Upstream credential rejections (401/403 from a provider) are infrastructure failures and
+  do count toward cooldown.
 - Probing is lazy, not scheduled: when routing sees a cooling backend it triggers at most a
   deduped, rate-limited `GET /models` recheck — no inference credits are spent. Probes are
   separated by `GATEWAY_HEALTH_PROBE_MIN_INTERVAL_MS` (default 60 s).
@@ -163,4 +175,6 @@ All are clamped to the remaining request budget; a timeout is reported as 504 wi
 2. No paid fallback: if Groq is not configured, no Groq route can be selected.
 3. Eligible failover requires the same portable upstream ID on another real backend; never
    mid-stream switch; never Test as a silent substitute.
-4. Fail closed on quota / missing backend credentials / upstream unavailability.
+4. No customer quotas or rate limits. Fail closed with **502 `provider_unavailable`**
+   when no backend is usable (including when every upstream rejects its configured
+   credentials); never return the upstream's 401 as the customer's own auth error.

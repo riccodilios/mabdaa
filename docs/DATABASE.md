@@ -35,7 +35,7 @@ node scripts/apply-sql.mjs drizzle/0001_rate_limits.sql
 ```
 
 `npx drizzle-kit push` still works for early development. On a fresh deployment,
-`0001_rate_limits.sql` must be applied or the gateway logs one warning and falls back to
-per-instance counters (rate limits then apply per serverless instance, not globally).
+`0001_rate_limits.sql` is only needed for the legacy opt-in limiter module; public API
+routes never rate limit customers, so a missing table does not affect them.
 
 API key secrets are never stored — only `key_prefix` + SHA-256 `key_hash`.

@@ -35,25 +35,30 @@ describe("OpenAI Node SDK compatibility", () => {
   let baseURL: string;
   let client: OpenAI;
   let upstreamCalls: Array<Record<string, unknown>>;
+  let omniChatAttempts: number;
 
   beforeAll(async () => {
     (process.env as Record<string, string | undefined>).NODE_ENV = "test";
     process.env.MABDAA_DEV_API_KEY = DEV_KEY;
     process.env.FREELLMAPI_API_KEY = "fake-upstream-key";
+    process.env.OMNIROUTE_API_KEY = "fake-omni-key";
+    // Deliberately enable legacy throttling knobs to prove the API routes
+    // never rate limit customers, regardless of environment leftovers.
     process.env.MABDAA_RATE_LIMIT_ENABLED = "true";
     process.env.MABDAA_RATE_LIMIT_WINDOW_MS = "60000";
-    process.env.MABDAA_ACCOUNT_RATE_LIMIT_RPM = "500";
+    process.env.MABDAA_ACCOUNT_RATE_LIMIT_RPM = "2";
     process.env.MABDAA_IP_RATE_LIMIT_RPM = "0";
     process.env.MABDAA_GLOBAL_RATE_LIMIT_RPM = "0";
     process.env.GATEWAY_ENABLE_TEST_ADAPTER = "false";
     process.env.GATEWAY_MAX_ATTEMPTS = "2";
-    process.env.GATEWAY_BACKEND_PRIORITY = "freellmapi";
+    process.env.GATEWAY_BACKEND_PRIORITY = "freellmapi,omniroute";
     delete process.env.DATABASE_URL;
     delete process.env.GROQ_API_KEY;
     delete process.env.OMNIROUTE_BASE_URL;
     resetEnvCache();
     resetCircuits();
     upstreamCalls = [];
+    omniChatAttempts = 0;
 
     server = createServer(
       async (req: IncomingMessage, res: ServerResponse) => {
@@ -85,7 +90,51 @@ describe("OpenAI Node SDK compatibility", () => {
                   owned_by: "fake",
                   execution_status: "ready",
                 },
+                {
+                  id: "auth-rejected",
+                  name: "Fake Auth Rejected",
+                  owned_by: "fake",
+                  execution_status: "ready",
+                },
               ],
+            }),
+          );
+          return;
+        }
+
+        // Fake OmniRoute: lists a fast model but rejects its configured
+        // credentials on inference, exactly like the broken production backend.
+        if (url.startsWith("/upstream-omni/v1/models") && method === "GET") {
+          res.writeHead(200, { "content-type": "application/json" });
+          res.end(
+            JSON.stringify({
+              object: "list",
+              data: [
+                {
+                  id: "auto:fast",
+                  name: "Fake Omni Fast",
+                  owned_by: "omni",
+                  execution_status: "ready",
+                  supported_parameters: [
+                    "tools",
+                    "tool_choice",
+                    "parallel_tool_calls",
+                    "stream",
+                  ],
+                },
+              ],
+            }),
+          );
+          return;
+        }
+
+        if (url.startsWith("/upstream-omni/v1/chat/completions") && method === "POST") {
+          await readBody(req);
+          omniChatAttempts += 1;
+          res.writeHead(401, { "content-type": "application/json" });
+          res.end(
+            JSON.stringify({
+              error: { code: "AUTH_002", message: "Invalid API key" },
             }),
           );
           return;
@@ -94,6 +143,15 @@ describe("OpenAI Node SDK compatibility", () => {
         if (url.startsWith("/upstream/v1/chat/completions") && method === "POST") {
           const body = JSON.parse(await readBody(req)) as Record<string, unknown>;
           upstreamCalls.push(body);
+          if (body.model === "auth-rejected") {
+            res.writeHead(401, { "content-type": "application/json" });
+            res.end(
+              JSON.stringify({
+                error: { message: "Invalid API key", type: "authentication_error" },
+              }),
+            );
+            return;
+          }
           const wantsTools = Array.isArray(body.tools) && body.tools.length > 0;
 
           const toolCallPayload = {
@@ -293,6 +351,7 @@ describe("OpenAI Node SDK compatibility", () => {
     await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
     const port = (server.address() as AddressInfo).port;
     process.env.FREELLMAPI_BASE_URL = `http://127.0.0.1:${port}/upstream/v1`;
+    process.env.OMNIROUTE_BASE_URL = `http://127.0.0.1:${port}/upstream-omni/v1`;
     resetEnvCache();
 
     client = new OpenAI({
@@ -318,8 +377,56 @@ describe("OpenAI Node SDK compatibility", () => {
     expect(data.model).toBe("mabdaa/auto");
     expect(response.status).toBe(200);
     expect(response.headers.get("x-request-id")).toMatch(/[0-9a-f-]{36}/);
-    expect(response.headers.get("x-ratelimit-limit")).toBe("500");
-    expect(Number(response.headers.get("x-ratelimit-remaining"))).toBeGreaterThanOrEqual(0);
+    // No customer rate-limit headers are ever emitted.
+    expect(response.headers.get("x-ratelimit-limit")).toBeNull();
+    expect(response.headers.get("x-ratelimit-remaining")).toBeNull();
+  });
+
+  it("fails over to another provider when one rejects its own credentials", async () => {
+    const previousPriority = process.env.GATEWAY_BACKEND_PRIORITY;
+    process.env.GATEWAY_BACKEND_PRIORITY = "omniroute,freellmapi";
+    resetEnvCache();
+    resetCircuits();
+    omniChatAttempts = 0;
+
+    try {
+      const { data } = await client.chat.completions
+        .create({
+          model: "mabdaa/auto",
+          messages: [{ role: "user", content: "hi" }],
+        })
+        .withResponse();
+
+      expect(data.choices[0]?.message.content).toBe("hello from fake");
+      expect(data.model).toBe("mabdaa/auto");
+      expect(omniChatAttempts).toBe(1);
+    } finally {
+      process.env.GATEWAY_BACKEND_PRIORITY = previousPriority;
+      resetEnvCache();
+    }
+  });
+
+  it("maps an upstream credential rejection to 502 provider_unavailable, never invalid_api_key", async () => {
+    let failure: unknown;
+    try {
+      await client.chat.completions.create({
+        model: "mabdaa/freellmapi/auth-rejected",
+        messages: [{ role: "user", content: "hi" }],
+      });
+    } catch (err) {
+      failure = err;
+    }
+
+    const apiError = failure as {
+      status?: number;
+      code?: string;
+      type?: string;
+      message?: string;
+    };
+    expect(apiError.status).toBe(502);
+    expect(apiError.code).toBe("provider_unavailable");
+    expect(apiError.type).toBe("server_error");
+    expect(String(apiError.message)).not.toMatch(/invalid api key/i);
   });
 
   it("streams an SSE completion the SDK can iterate", async () => {
@@ -493,37 +600,20 @@ describe("OpenAI Node SDK compatibility", () => {
     });
   });
 
-  it("returns 429 with X-RateLimit-* and Retry-After when the account limit is hit", async () => {
-    process.env.MABDAA_ACCOUNT_RATE_LIMIT_RPM = "2";
-    resetEnvCache();
+  it("never rate limits API keys even when legacy env flags are enabled", async () => {
     resetRateLimitsForTests();
-
-    for (let i = 0; i < 2; i++) {
-      await client.chat.completions.create({
-        model: "mabdaa/auto",
-        messages: [{ role: "user", content: "hi" }],
-      });
+    // MABDAA_ACCOUNT_RATE_LIMIT_RPM is already 2 from beforeAll; the route
+    // must ignore it and allow every request with no limit headers.
+    for (let i = 0; i < 5; i++) {
+      const { response } = await client.chat.completions
+        .create({
+          model: "mabdaa/auto",
+          messages: [{ role: "user", content: `request ${i}` }],
+        })
+        .withResponse();
+      expect(response.status).toBe(200);
+      expect(response.headers.get("x-ratelimit-limit")).toBeNull();
+      expect(response.headers.get("retry-after")).toBeNull();
     }
-
-    let failure: unknown;
-    try {
-      await client.chat.completions.create({
-        model: "mabdaa/auto",
-        messages: [{ role: "user", content: "hi" }],
-      });
-    } catch (err) {
-      failure = err;
-    }
-
-    const apiError = failure as {
-      status?: number;
-      code?: string;
-      headers?: Headers;
-    };
-    expect(apiError.status).toBe(429);
-    expect(apiError.code).toBe("rate_limit_exceeded");
-    expect(apiError.headers?.get("x-ratelimit-limit")).toBe("2");
-    expect(apiError.headers?.get("x-ratelimit-remaining")).toBe("0");
-    expect(Number(apiError.headers?.get("retry-after"))).toBeGreaterThan(0);
   });
 });

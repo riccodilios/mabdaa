@@ -143,6 +143,20 @@ describe("rate limits", () => {
     expect(third.scope).toBe("global");
   });
 
+  it("is disabled by default (legacy opt-in only)", async () => {
+    delete process.env.MABDAA_RATE_LIMIT_ENABLED;
+    delete process.env.MABDAA_API_KEY_RATE_LIMIT_RPM;
+    delete process.env.DEFAULT_RATE_LIMIT_RPM;
+    resetEnvCache();
+
+    for (let i = 0; i < 10; i++) {
+      const outcome = await consumeRateLimit(auth(), req());
+      expect(outcome.allowed).toBe(true);
+      expect(outcome.scope).toBeNull();
+      expect(rateLimitHeaders(outcome)).toEqual({});
+    }
+  });
+
   it("is a no-op when rate limiting is disabled", async () => {
     process.env.MABDAA_RATE_LIMIT_ENABLED = "false";
     resetEnvCache();

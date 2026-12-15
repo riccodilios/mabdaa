@@ -10,11 +10,6 @@ import {
 } from "@/lib/gateway";
 import { resolveGatewayAuth } from "@/lib/auth/request-auth";
 import { requireSession } from "@/lib/auth/session";
-import {
-  assertRateLimitAllowed,
-  consumeRateLimit,
-  rateLimitHeaders,
-} from "@/lib/rate-limit";
 import { tryGetDb } from "@/lib/db";
 import { conversations, messages } from "@/lib/db/schema";
 import { and, eq } from "drizzle-orm";
@@ -40,35 +35,22 @@ const bodySchema = z.object({
 
 export async function POST(req: Request) {
   const requestId = randomUUID();
-  let limitHeaders: Record<string, string> = {};
 
   try {
-    // Same order as /v1/chat/completions: auth and metering precede body
-    // parsing so validation failures still expose rate-limit state.
+    // Same order as /v1/chat/completions: authenticate before body parsing.
+    // Mabdaa never rate limits or quota-caps chat traffic.
     const auth = await resolveGatewayAuth(req, "chat");
-    const outcome = await consumeRateLimit(auth, req);
-    limitHeaders = { ...rateLimitHeaders(outcome), "X-Request-Id": requestId };
-    if (!outcome.allowed) {
-      try {
-        assertRateLimitAllowed(outcome);
-      } catch (limitError) {
-        return errorResponse(limitError, { requestId, headers: limitHeaders });
-      }
-    }
 
     let json: unknown;
     try {
       json = await req.json();
     } catch {
-      return errorResponse(new SyntaxError("Invalid JSON"), {
-        requestId,
-        headers: limitHeaders,
-      });
+      return errorResponse(new SyntaxError("Invalid JSON"), { requestId });
     }
 
     const parsed = bodySchema.safeParse(json);
     if (!parsed.success) {
-      return errorResponse(parsed.error, { requestId, headers: limitHeaders });
+      return errorResponse(parsed.error, { requestId });
     }
 
     const {
@@ -116,7 +98,7 @@ export async function POST(req: Request) {
         if (!owned[0]) {
           return errorResponse(
             new Error("Conversation not found"),
-            { requestId, headers: limitHeaders },
+            { requestId },
           );
         }
       }
@@ -161,7 +143,7 @@ export async function POST(req: Request) {
 
       return Response.json(
         { ...result, conversationId: convId },
-        { headers: limitHeaders },
+        { headers: { "X-Request-Id": requestId } },
       );
     }
 
@@ -179,13 +161,13 @@ export async function POST(req: Request) {
     try {
       first = await generator.next();
     } catch (err) {
-      return errorResponse(err, { requestId, headers: limitHeaders });
+      return errorResponse(err, { requestId });
     }
 
     if (first.done) {
       return errorResponse(
         new Error("The upstream stream ended without content."),
-        { requestId, headers: limitHeaders },
+        { requestId },
       );
     }
     const firstChunk: StreamChunk = first.value;
@@ -274,14 +256,14 @@ export async function POST(req: Request) {
 
     return new Response(readable, {
       headers: {
-        ...limitHeaders,
         "Content-Type": "text/event-stream; charset=utf-8",
         "Cache-Control": "no-cache, no-transform",
         Connection: "keep-alive",
         "X-Accel-Buffering": "no",
+        "X-Request-Id": requestId,
       },
     });
   } catch (err) {
-    return errorResponse(err, { requestId, headers: limitHeaders });
+    return errorResponse(err, { requestId });
   }
 }

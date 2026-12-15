@@ -1,7 +1,6 @@
 import { randomUUID } from "crypto";
 import { resolveGatewayAuth } from "@/lib/auth/request-auth";
 import { getUserById } from "@/lib/auth/users";
-import { getEnv } from "@/lib/env";
 import { errorResponse, getUserQuotaSummary } from "@/lib/gateway";
 
 export const runtime = "nodejs";
@@ -14,7 +13,8 @@ export async function GET(req: Request) {
     const auth = await resolveGatewayAuth(req);
     const user = await getUserById(auth.userId);
     const quota = await getUserQuotaSummary(auth.userId);
-    const unlimited = !getEnv().MABDAA_ENFORCE_USER_QUOTAS;
+    // Mabdaa is free and unlimited: no credit, token, request, or RPM caps.
+    const unlimited = true;
 
     return Response.json(
       {

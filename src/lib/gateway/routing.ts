@@ -24,17 +24,61 @@ export function isAutoModel(model: string): boolean {
   return model === "auto" || model === "mabdaa/auto";
 }
 
+/** Default backend preference when GATEWAY_BACKEND_PRIORITY is unset. */
+const DEFAULT_BACKEND_ORDER = ["freellmapi", "groq", "omniroute"];
+
 function backendPriority(): string[] {
   const configured = getEnv().GATEWAY_BACKEND_PRIORITY;
   const real = getRealAdapters().map((a) => a.type);
+  const defaultOrder = [...real].sort((a, b) => {
+    const ai = DEFAULT_BACKEND_ORDER.indexOf(a);
+    const bi = DEFAULT_BACKEND_ORDER.indexOf(b);
+    return (ai === -1 ? 99 : ai) - (bi === -1 ? 99 : bi);
+  });
   const order = configured
     ? configured
         .split(",")
         .map((s) => s.trim().toLowerCase())
         .filter(Boolean)
-    : real;
+    : defaultOrder;
   // The simulated adapter is only usable in non-production and must rank last.
   return testAdapterAllowed() ? [...order, "test"] : order;
+}
+
+/**
+ * Round-robin across backends while preserving each group's internal rank.
+ * The first candidate is still the single best-ranked model, but the next
+ * attempt belongs to a different provider whenever one exists. This keeps
+ * Auto resilient when a whole backend is down or rejects its credentials and
+ * the attempt budget is small.
+ */
+function interleaveByBackend(models: CanonicalModel[]): CanonicalModel[] {
+  const groups = new Map<string, CanonicalModel[]>();
+  const order: string[] = [];
+  for (const model of models) {
+    let group = groups.get(model.routingBackend);
+    if (!group) {
+      group = [];
+      groups.set(model.routingBackend, group);
+      order.push(model.routingBackend);
+    }
+    group.push(model);
+  }
+  const out: CanonicalModel[] = [];
+  let round = 0;
+  let added = true;
+  while (added) {
+    added = false;
+    for (const backend of order) {
+      const next = groups.get(backend)![round];
+      if (next) {
+        out.push(next);
+        added = true;
+      }
+    }
+    round += 1;
+  }
+  return out;
 }
 
 /**
@@ -151,7 +195,8 @@ export async function buildRouteCandidates(params: {
       return a.canonicalId.localeCompare(b.canonicalId);
     });
 
-    for (const model of ranked) {
+    const scheduled = interleaveByBackend(ranked);
+    for (const model of scheduled) {
       const adapter = getAdapter(model.routingBackend);
       if (!adapter) continue;
       if (adapter.type === "test" && !testAdapterAllowed()) continue;

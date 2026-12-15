@@ -85,5 +85,9 @@ real model supports tools.
 
 - No configured real backend → accurate error / health warning.
 - Upstream `429` / timeout / 5xx → retry only before first stream token; then surface error.
-- User / global Mabdaa budgets exhausted → `429` quota errors.
+- Upstream `401` / `403` (provider rejecting Mabdaa's configured credentials) → backend
+  availability failure: fail over to another configured backend, or return
+  `502 provider_unavailable`; never `401 invalid_api_key` for the customer.
+- No customer credits, quotas, or rate limits exist; only upstream throttling across every
+  candidate yields `429 upstream_rate_limited` with `Retry-After`.
 - Netlify Free **300 credits/month** hard limit pauses the site when exhausted (platform); no auto-recharge on Free.

@@ -3,7 +3,7 @@
 ```
 ┌─────────────┐     ┌──────────────┐     ┌────────────────────┐
 │ Mabdaa Chat   │────▶│  Mabdaa API    │────▶│   Mabdaa Gateway     │
-│ /app/chat   │     │  /v1/*       │     │ auth · quota · route│
+│ /app/chat   │     │  /v1/*       │     │ auth · route · failover│
 └─────────────┘     └──────────────┘     └─────────┬──────────┘
                                                    │
                          ┌─────────────────────────┼─────────────────────────┐
@@ -22,7 +22,8 @@
 1. Customers authenticate to **Mabdaa** (Clerk session or `mabdaa_` API keys).
 2. Upstream credentials never leave the server environment.
 3. Models are discovered from backends and stored as **canonical Mabdaa IDs**.
-4. Chat and API share the same gateway and quota system.
+4. Chat and API share the same gateway and routing system. Usage is recorded as
+   statistics only: there are no customer credits, quotas, or rate limits.
 5. Auto fails over across configured real backends; an explicit model only fails over to
    the same portable upstream ID on another backend.
 6. Once streaming content is forwarded, backends are not switched.
@@ -35,7 +36,7 @@
 ## Request lifecycle
 
 ```
-auth -> rate limit -> Zod validation -> model resolve -> capability gate
+auth -> Zod validation -> model resolve -> capability gate
      -> candidate plan (healthy first, max attempts) -> attempt
      -> success response | retryable failure -> next candidate
      -> normalized error (502/504/... , request_id)
@@ -56,7 +57,7 @@ content, so failures before that point still map to HTTP statuses.
 | `src/lib/gateway/tools.ts` | Tool schemas, validation, normalization |
 | `src/lib/gateway/capabilities.ts` | Conservative capability inference |
 | `src/lib/gateway/adapters` | OmniRoute, FreeLLMAPI, Groq, Test |
-| `src/lib/rate-limit` | Shared fixed-window limits + headers |
+| `src/lib/rate-limit` | Legacy opt-in limiter (API routes never call it) |
 | `src/lib/auth` | Session, API key auth, RBAC |
 | `src/lib/db` | Drizzle schema + client |
 | `src/lib/api-keys` | Secure key generation / hashing |

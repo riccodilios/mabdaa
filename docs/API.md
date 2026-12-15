@@ -68,11 +68,12 @@ of its eligible pool, so a tools request is only routed to capable models.
 
 ### GET /v1/usage
 
-Usage totals and quota snapshot.
+Usage totals and activity snapshot (stats only; nothing is capped).
 
 ### GET /v1/account
 
-Account plan, role, remaining quota.
+Account plan, role, and `quota.unlimited: true` (Mabdaa has no credit, token,
+request, or RPM limits for any user or API key).
 
 ## Errors
 
@@ -97,12 +98,19 @@ upstream payloads or Zod issue arrays:
 | 401 | `authentication_error` | `invalid_api_key` |
 | 403 | `permission_error` | `permission_denied` |
 | 404 | `invalid_request_error` | `model_not_found` |
-| 429 | `rate_limit_error` | `rate_limit_exceeded`, `quota_exceeded`, `upstream_rate_limited` |
+| 429 | `rate_limit_error` | `upstream_rate_limited` only (upstream providers throttling after failover; never a Mabdaa customer limit) |
 | 502 | `server_error` | `provider_unavailable`, `upstream_error`, `stream_interrupted` |
 | 503 | `server_error` | `service_unavailable`, `auth_unavailable` |
 | 504 | `server_error` | `upstream_timeout` |
 
 Retry only on 502/503/504 and 429. Do not retry 400/401/403/404.
+
+A **401 `invalid_api_key`** means the Mabdaa bearer key itself is missing, malformed,
+revoked, or expired. If an upstream provider rejects Mabdaa's own server-side
+credentials (HTTP 401/403), the gateway treats that as a backend availability
+failure: Auto fails over to another configured backend, and if every candidate
+fails the client receives **502 `provider_unavailable`** — never a misleading
+401 `invalid_api_key`.
 
 When every Auto candidate fails, a vanished upstream is reported as **502
 `provider_unavailable`**, not 404: the caller asked for any working model, not a specific
@@ -118,28 +126,17 @@ per-backend `circuits`, and `modelHealth` — `{ failures, coolingMs }` per
 credentials or prompts and performs only deduped `GET /models` probes, never billable
 inference.
 
-### Rate limits
+### Rate limits and credits
 
-Limits are fixed-window (default 60 s) and enforced per API key, per account, per IP and
-globally, as configured by the operator. Metering applies to inference traffic
-(`POST /v1/chat/completions` and `POST /api/chat`); read-only metadata endpoints
-(`/v1/models`, `/v1/usage`, `/v1/account`) return only `X-Request-Id`. Successful
-inference responses include:
+**There are none for customers.** Mabdaa does not cap requests, tokens, credits, or RPM
+for any user or API key (`mabdaa_...`). Customer traffic is never throttled or
+quota-rejected, responses never emit `X-RateLimit-*` headers, and `MABDAA_RATE_LIMIT_*` /
+`MABDAA_ENFORCE_*` settings are legacy and ignored by the API routes.
 
-```
-X-RateLimit-Limit: 60
-X-RateLimit-Remaining: 59
-X-RateLimit-Reset: 1765400460   # Unix seconds when the window resets
-X-RateLimit-Scope: api_key      # api_key | account | ip | global
-```
-
-A rejected request returns HTTP 429 with `Retry-After` in seconds plus the same
-`X-RateLimit-*` headers. Wait at least `Retry-After` (or until `X-RateLimit-Reset`) before
-retrying, and prefer exponential backoff with jitter for batches.
-
-Upstream provider quotas are separate: when every upstream is throttling, the gateway
-answers 429 with `code: "upstream_rate_limited"`. That is not a customer limit and should
-be retried later, not treated as an account ban.
+Upstream provider limits are separate: each request fails over across eligible
+candidates, and only if every upstream is throttling does the gateway answer 429 with
+`code: "upstream_rate_limited"` and `Retry-After`. That is not a customer limit and
+should be retried later, not treated as an account ban.
 
 ### Streaming errors
 

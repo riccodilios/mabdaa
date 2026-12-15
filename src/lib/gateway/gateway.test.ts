@@ -248,28 +248,96 @@ describe("gateway failover", () => {
     expect(state.calls).toHaveLength(1);
   });
 
-  it("does not retry authentication failures", async () => {
+  it("fails an Auto request over when a provider rejects its own credentials", async () => {
     state.models = [model("groq", "auto:fast"), model("omniroute", "free-router")];
     register(
       "groq",
       adapter("groq", {
         chat: async () => {
-          throw new GatewayError("invalid key", 401, "auth", false);
+          throw new GatewayError("Invalid API key", 401, "auth", false, {
+            upstreamAuth: true,
+          });
         },
       }),
     );
-    register("omniroute", adapter("omniroute", { chat: async (m) => completion(m) }));
+    register("omniroute", adapter("omniroute", { chat: async (m) => completion(m, "from second") }));
 
-    await expect(
-      gatewayChatCompletion({
-        auth,
-        request: {
-          model: "mabdaa/auto",
-          messages: [{ role: "user", content: "hi" }],
+    const result = await gatewayChatCompletion({
+      auth,
+      request: {
+        model: "mabdaa/auto",
+        messages: [{ role: "user", content: "hi" }],
+      },
+    });
+
+    expect(result.mabdaa?.backend).toBe("omniroute");
+    expect(result.mabdaa?.attempts).toBe(2);
+    expect(result.choices[0]?.message.content).toBe("from second");
+    expect(state.calls.map((c) => c.backend)).toEqual(["groq", "omniroute"]);
+  });
+
+  it("never returns an upstream credential rejection as the caller's 401", async () => {
+    state.models = [model("groq", "auto:fast"), model("omniroute", "free-router")];
+    const reject = async () => {
+      throw new GatewayError("Invalid API key", 401, "auth", false, {
+        upstreamAuth: true,
+      });
+    };
+    register("groq", adapter("groq", { chat: reject }));
+    register("omniroute", adapter("omniroute", { chat: reject }));
+
+    const failure = await gatewayChatCompletion({
+      auth,
+      request: {
+        model: "mabdaa/auto",
+        messages: [{ role: "user", content: "hi" }],
+      },
+    }).catch((err) => err);
+
+    expect(failure).toMatchObject({ status: 502, category: "unavailable" });
+    const normalized = normalizePublicError(failure);
+    expect(normalized.status).toBe(502);
+    expect(normalized.body.error.type).toBe("server_error");
+    expect(normalized.body.error.code).toBe("provider_unavailable");
+    expect(normalized.body.error.message).not.toMatch(/invalid api key/i);
+    expect(state.calls).toHaveLength(2);
+  });
+
+  it("skips every model on a backend with rejected credentials and still reaches another backend", async () => {
+    // Round-robin scheduling must put the healthy backend inside the small
+    // attempt budget even when the broken backend owns the top-ranked models.
+    state.models = [
+      model("groq", "fast-a"),
+      model("groq", "fast-b"),
+      model("groq", "fast-c"),
+      model("omniroute", "fast-d"),
+    ];
+    register(
+      "groq",
+      adapter("groq", {
+        chat: async () => {
+          throw new GatewayError("Invalid API key", 401, "auth", false, {
+            upstreamAuth: true,
+          });
         },
       }),
-    ).rejects.toMatchObject({ status: 401, category: "auth" });
-    expect(state.calls).toHaveLength(1);
+    );
+    register(
+      "omniroute",
+      adapter("omniroute", { chat: async (m) => completion(m, "healthy") }),
+    );
+
+    const result = await gatewayChatCompletion({
+      auth,
+      request: {
+        model: "mabdaa/auto",
+        messages: [{ role: "user", content: "hi" }],
+      },
+    });
+
+    expect(result.choices[0]?.message.content).toBe("healthy");
+    expect(result.mabdaa?.backend).toBe("omniroute");
+    expect(state.calls.map((c) => c.backend)).toEqual(["groq", "omniroute"]);
   });
 
   it("returns one normalized 502 after every provider fails", async () => {
@@ -513,6 +581,46 @@ describe("gateway streaming failover", () => {
             choices: [{ index: 0, delta: { role: "assistant" }, finish_reason: null }],
           };
           throw new GatewayError("reset", 502, "server_error", true);
+        },
+      }),
+    );
+    register(
+      "omniroute",
+      adapter("omniroute", {
+        stream: async function* () {
+          yield contentChunk("second answer");
+        },
+      }),
+    );
+
+    const { chunks, meta } = await collect(
+      gatewayStreamChatCompletion({
+        auth,
+        request: {
+          model: "mabdaa/auto",
+          messages: [{ role: "user", content: "hi" }],
+          stream: true,
+        },
+      }),
+    );
+
+    expect(chunks.flatMap((c) => c.choices.map((x) => x.delta.content ?? ""))).toEqual([
+      "second answer",
+    ]);
+    expect((meta as { backend: string }).backend).toBe("omniroute");
+    expect((meta as { attempts: number }).attempts).toBe(2);
+  });
+
+  it("fails over a stream when the first backend rejects its credentials", async () => {
+    state.models = [model("groq", "auto:fast"), model("omniroute", "free-router")];
+
+    register(
+      "groq",
+      adapter("groq", {
+        stream: async function* () {
+          throw new GatewayError("Invalid API key", 401, "auth", false, {
+            upstreamAuth: true,
+          });
         },
       }),
     );

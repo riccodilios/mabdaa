@@ -46,7 +46,7 @@ const envSchema = z.object({
   /** Abort a stream when no chunk arrives for this long. */
   GATEWAY_STREAM_IDLE_TIMEOUT_MS: z.coerce.number().default(30_000),
   /** Maximum upstream attempts (including the first) for Auto failover. */
-  GATEWAY_MAX_ATTEMPTS: z.coerce.number().int().min(1).max(10).default(3),
+  GATEWAY_MAX_ATTEMPTS: z.coerce.number().int().min(1).max(10).default(4),
   /** Consecutive infrastructure failures before a backend enters cooldown. */
   GATEWAY_FAILURE_THRESHOLD: z.coerce.number().int().min(1).default(3),
   /** Base cooldown; doubles per repeated outage up to the max. */
@@ -65,10 +65,11 @@ const envSchema = z.object({
     .default("false")
     .transform((v) => v === "true"),
 
-  // Public API rate limits (fixed window, shared through Postgres when available)
+  // Legacy rate-limit settings. API traffic is never rate limited by Mabdaa;
+  // routes do not call the limiter, and it defaults to disabled.
   MABDAA_RATE_LIMIT_ENABLED: z
     .enum(["true", "false"])
-    .default("true")
+    .default("false")
     .transform((v) => v === "true"),
   MABDAA_RATE_LIMIT_WINDOW_MS: z.coerce.number().int().min(1_000).default(60_000),
   /** Per-key limit. Falls back to DEFAULT_RATE_LIMIT_RPM. */
@@ -84,7 +85,9 @@ const envSchema = z.object({
   FILE_STORAGE_DIR: z.string().default("./uploads"),
   FILE_MAX_SIZE_BYTES: z.coerce.number().default(10 * 1024 * 1024),
 
-  // Quotas — Mabdaa is free/open-source; enforcement off by default (stats still recorded)
+  // Legacy quota settings. Mabdaa never enforces credit/request quotas; the
+  // flags are kept only so older deployments keep parsing. Usage stats are
+  // still recorded.
   MABDAA_ENFORCE_USER_QUOTAS: z
     .enum(["true", "false"])
     .default("false")
@@ -97,7 +100,7 @@ const envSchema = z.object({
   DEFAULT_MONTHLY_TOKEN_LIMIT: z.coerce.number().default(2_000_000_000),
   DEFAULT_DAILY_REQUEST_LIMIT: z.coerce.number().default(2_000_000),
   DEFAULT_MONTHLY_REQUEST_LIMIT: z.coerce.number().default(2_000_000),
-  DEFAULT_RATE_LIMIT_RPM: z.coerce.number().default(120),
+  DEFAULT_RATE_LIMIT_RPM: z.coerce.number().default(0),
 
   // Platform-wide caps (only when MABDAA_ENFORCE_GLOBAL_QUOTAS=true)
   MABDAA_GLOBAL_DAILY_REQUEST_LIMIT: z.coerce.number().default(2_000_000),
