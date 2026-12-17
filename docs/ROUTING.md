@@ -25,9 +25,11 @@ Configured real backends are the only inference sources:
      "fast" catalogue entries, then `GATEWAY_BACKEND_PRIORITY`, then canonical ID. Named
      models can go stale upstream even while still listed by `/models`; router lanes are
      maintained by the backend router and are the most reliable Auto picks.
-   - The Auto plan is **interleaved round-robin across backends** (preserving each
-     backend's internal rank) so one failing backend that owns the top-ranked models
-     cannot consume the whole attempt budget.
+   - The Auto plan is **interleaved across backends** (preserving each backend's
+     internal rank): the highest-priority backend contributes its top two lanes first
+     (e.g. FreeLLMAPI `free-router` then `auto`), then backends take turns one lane at
+     a time. This keeps a backend's maintained fallback adjacent to its flaky lane
+     while one failing backend cannot consume the whole attempt budget.
    - Recently failing **model IDs** move to the end of the Auto pool (see below). They are
      still tried when nothing else is left, so a recovered model needs no restart.
    - Backends in cooldown move to the end. Cooldown only demotes: even if everything is

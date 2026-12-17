@@ -46,11 +46,22 @@ function backendPriority(): string[] {
 }
 
 /**
- * Round-robin across backends while preserving each group's internal rank.
- * The first candidate is still the single best-ranked model, but the next
- * attempt belongs to a different provider whenever one exists. This keeps
- * Auto resilient when a whole backend is down or rejects its credentials and
- * the attempt budget is small.
+ * How many lanes the highest-priority backend contributes before the plan
+ * moves to the next backend. Free-tier routers often have one flaky lane
+ * (`free-router`) followed by a maintained lane (`auto`) on the SAME backend;
+ * interleaving one-by-one sent the second attempt to a different backend that
+ * was dead, burning the shared timeout budget. Two lanes keeps that backend's
+ * best fallback adjacent while still reaching another provider within four
+ * attempts.
+ */
+const AUTO_LEAD_LANES = 2;
+
+/**
+ * Interleave across backends while preserving each group's internal rank.
+ * The best-ranked backend contributes up to AUTO_LEAD_LANES candidates first;
+ * every backend then contributes one candidate per round. This keeps Auto
+ * resilient when a whole backend is down or rejects its credentials and the
+ * attempt budget is small.
  */
 function interleaveByBackend(models: CanonicalModel[]): CanonicalModel[] {
   const groups = new Map<string, CanonicalModel[]>();
@@ -65,18 +76,20 @@ function interleaveByBackend(models: CanonicalModel[]): CanonicalModel[] {
     group.push(model);
   }
   const out: CanonicalModel[] = [];
-  let round = 0;
-  let added = true;
-  while (added) {
-    added = false;
+  const cursor = new Map<string, number>();
+  for (let round = 0; ; round += 1) {
+    let added = false;
     for (const backend of order) {
-      const next = groups.get(backend)![round];
-      if (next) {
-        out.push(next);
+      const group = groups.get(backend)!;
+      const start = cursor.get(backend) ?? 0;
+      const count = round === 0 ? AUTO_LEAD_LANES : 1;
+      for (let i = 0; i < count && start + i < group.length; i++) {
+        out.push(group[start + i]!);
         added = true;
       }
+      cursor.set(backend, start + count);
     }
-    round += 1;
+    if (!added) break;
   }
   return out;
 }

@@ -464,6 +464,46 @@ describe("gateway failover", () => {
     expect(state.calls.map((c) => c.model)).toEqual(["free-router", "auto"]);
   });
 
+  it("tries the top backend's maintained lane before another backend's lane", async () => {
+    // FreeLLMAPI's flaky free-router should be followed by its `auto` lane,
+    // not by a different (possibly dead) backend's router lane.
+    state.models = [
+      model("freellmapi", "free-router"),
+      model("freellmapi", "auto"),
+      model("freellmapi", "nemotron-fast"),
+      model("omniroute", "auto/fast"),
+    ];
+    register(
+      "freellmapi",
+      adapter("freellmapi", {
+        chat: async (m) => {
+          if (m === "free-router") {
+            throw new GatewayError("empty completion", 502, "server_error", true);
+          }
+          return completion(m, "freellmapi auto");
+        },
+      }),
+    );
+    register(
+      "omniroute",
+      adapter("omniroute", { chat: async (m) => completion(m, "omniroute") }),
+    );
+
+    const result = await gatewayChatCompletion({
+      auth,
+      request: {
+        model: "mabdaa/auto",
+        messages: [{ role: "user", content: "hi" }],
+      },
+    });
+
+    expect(result.choices[0]?.message.content).toBe("freellmapi auto");
+    expect(state.calls.map((c) => `${c.backend}:${c.model}`)).toEqual([
+      "freellmapi:free-router",
+      "freellmapi:auto",
+    ]);
+  });
+
   it("returns one normalized 502 after every provider fails", async () => {
     state.models = [model("groq", "auto:fast"), model("omniroute", "free-router")];
     const fail = async () => {
