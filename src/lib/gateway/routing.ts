@@ -111,9 +111,13 @@ function backendRank(type: string, order: string[]): number {
   return index === -1 ? order.length + 1 : index;
 }
 
-function modelRank(model: CanonicalModel): number {
+function modelRank(model: CanonicalModel, stream = false): number {
   const upstream = model.upstreamModelId.toLowerCase();
   const id = `${model.canonicalId} ${model.displayName} ${model.upstreamModelId}`.toLowerCase();
+  // FreeLLMAPI's `free-router` occasionally returns an empty SSE stream while
+  // its maintained `auto` lane streams reliably; for streaming requests lead
+  // with `auto` so a flaky empty stream does not consume the shared budget.
+  if (stream && (upstream === "auto" || upstream === "kilo-auto")) return 0;
   if (id.includes("auto:fast") || id.includes("auto-fast")) return 0;
   if (id.includes("free-router")) return 1;
   // Generic router lanes (FreeLLMAPI `auto`/`kilo-auto`, OmniRoute `auto/*`)
@@ -210,7 +214,9 @@ export async function buildRouteCandidates(params: {
       const bCooling = isModelCooling(modelKey(b.routingBackend, b.upstreamModelId));
       if (aCooling !== bCooling) return aCooling ? 1 : -1;
 
-      const rank = modelRank(a) - modelRank(b);
+      const rank =
+        modelRank(a, Boolean(params.request.stream)) -
+        modelRank(b, Boolean(params.request.stream));
       if (rank !== 0) return rank;
       const backend =
         backendRank(a.routingBackend, order) -

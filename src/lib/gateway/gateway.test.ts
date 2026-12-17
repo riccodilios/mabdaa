@@ -504,6 +504,31 @@ describe("gateway failover", () => {
     ]);
   });
 
+  it("leads streaming Auto with the maintained auto lane over free-router", async () => {
+    state.models = [
+      model("freellmapi", "free-router"),
+      model("freellmapi", "auto"),
+    ];
+    register(
+      "freellmapi",
+      adapter("freellmapi", {
+        chat: async (m) => completion(m, m),
+      }),
+    );
+
+    const result = await gatewayChatCompletion({
+      auth,
+      request: {
+        model: "mabdaa/auto",
+        messages: [{ role: "user", content: "hi" }],
+        stream: true,
+      },
+    });
+
+    expect(result.choices[0]?.message.content).toBe("auto");
+    expect(state.calls.map((c) => c.model)).toEqual(["auto"]);
+  });
+
   it("returns one normalized 502 after every provider fails", async () => {
     state.models = [model("groq", "auto:fast"), model("omniroute", "free-router")];
     const fail = async () => {
